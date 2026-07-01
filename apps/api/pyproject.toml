@@ -1,0 +1,75 @@
+[project]
+name = "garmindash"
+version = "0.1.0"
+description = "Self-hosted, local-first personal health platform (Garmin + labs) normalized to FHIR R4 + LOINC + UCUM."
+requires-python = ">=3.11"
+readme = "README.md"
+license = { text = "AGPL-3.0-or-later" }
+dependencies = [
+    "pydantic>=2.9",
+    "pydantic-settings>=2.5",
+    "structlog>=25.1",
+]
+
+# Heavy / Python-3.12-only integrations live behind extras so the pure-Python
+# unit suite (incl. the coverage-matrix gate) runs anywhere >=3.11.
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "iron-session-py>=0.1; python_version>='3.12'",
+]
+ingest = [
+    "garminconnect>=0.3.6; python_version>='3.12'",
+    "garmin-fit-sdk>=21.208.0",
+    "fitdecode>=0.11.0",
+]
+labs = [
+    "pdfplumber>=0.11.4",
+    "camelot-py>=1.0",
+    "rapidfuzz>=3.10",
+]
+llm = [
+    "litellm==1.80.11",
+    "pglast>=6.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "hypothesis>=6.112",
+    "ruff>=0.8",
+    "mypy>=1.13",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "integration: requires a running Postgres/TimescaleDB (docker).",
+    "network: hits an external service (deselected by default).",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_ignores = true
+ignore_missing_imports = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["garmindash"]

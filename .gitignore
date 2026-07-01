@@ -1,0 +1,50 @@
+# --- Secrets & health data (NEVER commit) ---
+.env
+*.env
+!.env.example
+!*.env.enc
+secrets/*
+!secrets/*.enc
+*.key
+*.pem
+data/
+backups/
+*.pdf
+*.fit
+*.zip
+garmin_tokens/
+.garminconnect/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.uv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.hypothesis/
+
+# --- Node / Next.js ---
+node_modules/
+.next/
+out/
+.turbo/
+dist/
+build/
+*.tsbuildinfo
+.eslintcache
+playwright-report/
+test-results/
+blob-report/
+
+# --- Editors / OS ---
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

@@ -113,11 +113,7 @@ def compute_readiness(
 
     z_hrv = _z(ln_rmssd_today, ln_rmssd_baseline_mean, ln_rmssd_baseline_sd)
     # Inverted: lower RHR than baseline -> positive z.
-    z_rhr_inv = (
-        (rhr_baseline_mean - rhr_today) / rhr_baseline_sd
-        if rhr_baseline_sd > 0
-        else None
-    )
+    z_rhr_inv = (rhr_baseline_mean - rhr_today) / rhr_baseline_sd if rhr_baseline_sd > 0 else None
 
     z_stress_inv: float | None = None
     if (

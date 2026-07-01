@@ -12,9 +12,7 @@ from garmindash.analytics import sleep as sl
 
 
 def test_tst_excludes_awake_and_unmeasurable() -> None:
-    stages = sl.SleepStages(
-        deep_s=3600, light_s=7200, rem_s=5400, awake_s=1800, unmeasurable_s=600
-    )
+    stages = sl.SleepStages(deep_s=3600, light_s=7200, rem_s=5400, awake_s=1800, unmeasurable_s=600)
     assert stages.tst_s == 3600 + 7200 + 5400
 
 

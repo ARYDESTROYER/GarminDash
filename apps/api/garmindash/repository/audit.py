@@ -120,9 +120,7 @@ async def get_last_hash(session: AsyncSession, *, genesis: str = GENESIS_HASH) -
     """
     from sqlalchemy import text as _text
 
-    result = await session.execute(
-        _text("SELECT row_hash FROM audit_log ORDER BY id DESC LIMIT 1")
-    )
+    result = await session.execute(_text("SELECT row_hash FROM audit_log ORDER BY id DESC LIMIT 1"))
     last = result.scalar_one_or_none()
     return last or genesis
 

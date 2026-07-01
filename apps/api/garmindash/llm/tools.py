@@ -404,9 +404,7 @@ RUN_READONLY_SQL = Tool(
     parameters={
         "type": "object",
         "additionalProperties": False,
-        "properties": {
-            "sql": {"type": "string", "description": "A single SELECT statement."}
-        },
+        "properties": {"sql": {"type": "string", "description": "A single SELECT statement."}},
         "required": ["sql"],
     },
 )

@@ -69,6 +69,7 @@ _LAB_COLUMNS = (
     "ingest_key",
 )
 
+
 def _lab_value_expr(col: str) -> str:
     """Bind expression for a lab column (JSONB cols cast from JSON text)."""
     if col == "gd_confidence_signals":
@@ -109,9 +110,7 @@ def _lab_params(row: dict[str, Any]) -> dict[str, Any]:
     return params
 
 
-async def upsert_lab_results(
-    session: AsyncSession, rows: list[dict[str, Any]]
-) -> list[int]:
+async def upsert_lab_results(session: AsyncSession, rows: list[dict[str, Any]]) -> list[int]:
     """Insert/update lab analyte rows, deduped on ``ingest_key``.
 
     Returns the list of affected row ids (in input order). ``ON CONFLICT
@@ -192,9 +191,7 @@ async def set_status(
     from sqlalchemy import text as _text
 
     if status not in VALID_STATUSES:
-        raise ValueError(
-            f"invalid status {status!r}; expected one of {sorted(VALID_STATUSES)}"
-        )
+        raise ValueError(f"invalid status {status!r}; expected one of {sorted(VALID_STATUSES)}")
 
     sets = ["verification_status = :status"]
     params: dict[str, Any] = {"status": status, "lab_id": lab_id}

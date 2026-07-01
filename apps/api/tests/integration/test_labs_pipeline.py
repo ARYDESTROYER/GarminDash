@@ -84,9 +84,7 @@ def _stub_llm_labcorp(*, system: str, user: str, schema: dict) -> str:
 
 def test_pipeline_labcorp_end_to_end() -> None:
     text = (_FIXTURES / "labcorp_cmp_lipid.txt").read_text(encoding="utf-8")
-    result = run_pipeline(
-        text, patient_id="patient-1", model="stub", llm_call=_stub_llm_labcorp
-    )
+    result = run_pipeline(text, patient_id="patient-1", model="stub", llm_call=_stub_llm_labcorp)
 
     assert len(result.rows) == 3
     by_name = {r.normalized.analyte_name: r for r in result.rows}

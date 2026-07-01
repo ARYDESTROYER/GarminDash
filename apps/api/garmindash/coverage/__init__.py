@@ -7,7 +7,7 @@ asserts this, which is the acceptance gate for "all health data is supported per
 the standard".
 """
 
-from garmindash.coverage.metric_key import MetricKey
 from garmindash.coverage.matrix import MATRIX, MetricDefinition, get
+from garmindash.coverage.metric_key import MetricKey
 
 __all__ = ["MetricKey", "MATRIX", "MetricDefinition", "get"]

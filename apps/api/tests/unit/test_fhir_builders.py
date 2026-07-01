@@ -67,9 +67,7 @@ def test_build_observation_reference_range_and_interpretation() -> None:
 
 def test_build_observation_categorical_uses_value_string() -> None:
     defn = get("garmin.training_status")
-    obs = build_observation(
-        defn, value_text="productive", effective_time=_T, effective_date=_D
-    )
+    obs = build_observation(defn, value_text="productive", effective_time=_T, effective_date=_D)
     assert obs["valueString"] == "productive"
     assert "valueQuantity" not in obs
 
@@ -82,9 +80,7 @@ def test_hrv_observation_has_method() -> None:
 
 
 def test_bp_observation_has_two_components_no_top_value() -> None:
-    obs = build_bp_observation(
-        118, 76, effective_time=_T, effective_date=_D
-    )
+    obs = build_bp_observation(118, 76, effective_time=_T, effective_date=_D)
     assert obs["code"]["coding"][0]["code"] == "85354-9"
     assert "valueQuantity" not in obs  # obs-7: no top-level value[x]
     assert "valueString" not in obs
@@ -102,9 +98,7 @@ def test_deterministic_id_stable_across_calls() -> None:
     o2 = build_observation(defn, value=99, effective_time=_T, effective_date=_D)
     # id keyed only on subject+code+instant, not value -> stable / dedup anchor.
     assert o1["id"] == o2["id"]
-    expected = deterministic_id(
-        subject_id="patient-1", code="8867-4", iso_instant=_T.isoformat()
-    )
+    expected = deterministic_id(subject_id="patient-1", code="8867-4", iso_instant=_T.isoformat())
     assert o1["id"] == expected
 
 
@@ -115,12 +109,8 @@ def test_deterministic_id_differs_by_code() -> None:
 
 
 def test_lab_bundle_is_transaction_with_matching_entry_count() -> None:
-    glu = build_observation(
-        get("lab.glucose"), value=90, effective_time=_T, effective_date=_D
-    )
-    hba1c = build_observation(
-        get("lab.hba1c"), value=5.4, effective_time=_T, effective_date=_D
-    )
+    glu = build_observation(get("lab.glucose"), value=90, effective_time=_T, effective_date=_D)
+    hba1c = build_observation(get("lab.hba1c"), value=5.4, effective_time=_T, effective_date=_D)
     specimen = build_specimen(collected=_T)
     doc = build_document_reference(url="Binary/report-1")
     report = build_diagnostic_report(
@@ -154,9 +144,7 @@ def test_lab_bundle_is_transaction_with_matching_entry_count() -> None:
 
 
 def test_lab_bundle_minimal_report_plus_one_obs() -> None:
-    obs = build_observation(
-        get("lab.glucose"), value=90, effective_time=_T, effective_date=_D
-    )
+    obs = build_observation(get("lab.glucose"), value=90, effective_time=_T, effective_date=_D)
     report = build_diagnostic_report(
         [],
         code={"coding": [{"system": CS.LOINC, "code": "2345-7", "display": "Glucose"}]},

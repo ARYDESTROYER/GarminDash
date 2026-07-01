@@ -237,8 +237,12 @@ def test_normalize_row_flag_mismatch_flags_review() -> None:
 
 
 def test_normalize_row_unknown_unit_flags_review() -> None:
-    row = AnalyteRow(analyte_name="Glucose", value=105, unit="banana",
-                     reference_range=ReferenceRange(low=65, high=99))
+    row = AnalyteRow(
+        analyte_name="Glucose",
+        value=105,
+        unit="banana",
+        reference_range=ReferenceRange(low=65, high=99),
+    )
     nr = normalize_row(row)
     assert nr.ucum_unit is None
     assert nr.needs_review is True

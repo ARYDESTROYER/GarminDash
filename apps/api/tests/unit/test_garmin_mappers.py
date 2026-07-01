@@ -165,9 +165,7 @@ def test_map_user_summary_drops_stress_sentinel() -> None:
 
 # --------------------------------------------------------------------------- training readiness
 def test_map_training_readiness_prefers_after_wakeup_reset() -> None:
-    points = mappers.map_training_readiness(
-        _load("training_readiness.json"), source="connect_api"
-    )
+    points = mappers.map_training_readiness(_load("training_readiness.json"), source="connect_api")
     tr = _by_key(points)["garmin.training_readiness"]
     assert tr.value_num == 68.0  # AFTER_WAKEUP_RESET entry, not the 74 regular
     assert tr.loinc_code == "GD-TRAINING-READINESS"
@@ -218,7 +216,8 @@ def test_all_emitted_points_carry_effective_date_and_source() -> None:
 
 
 def test_bad_calendar_date_skips_cleanly() -> None:
-    assert mappers.map_sleep({"dailySleepDTO": {"calendarDate": "nonsense"}},
-                             source="connect_api") == []
-    assert mappers.map_spo2({"calendarDate": None, "averageSpO2": 95},
-                            source="connect_api") == []
+    assert (
+        mappers.map_sleep({"dailySleepDTO": {"calendarDate": "nonsense"}}, source="connect_api")
+        == []
+    )
+    assert mappers.map_spo2({"calendarDate": None, "averageSpO2": 95}, source="connect_api") == []

@@ -61,6 +61,15 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+# UP042: (str, Enum) is used consistently across the codebase (incl. the frozen
+# coverage spine); migrating to StrEnum changes str()/format() semantics, so we
+# keep the explicit, well-understood mixin form.
+ignore = ["UP042"]
+
+[tool.ruff.lint.per-file-ignores]
+# The coverage matrix is a data table of long, human-meaningful LOINC display
+# strings; wrapping them hurts readability more than the 100-col limit helps.
+"garmindash/coverage/matrix.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"

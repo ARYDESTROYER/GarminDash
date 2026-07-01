@@ -97,8 +97,7 @@ class GarminClient:
             attr = METHOD_MAP[logical]
         except KeyError as exc:
             raise KeyError(
-                f"unknown garmin endpoint {logical!r}; "
-                f"known: {sorted(METHOD_MAP)}"
+                f"unknown garmin endpoint {logical!r}; known: {sorted(METHOD_MAP)}"
             ) from exc
         return getattr(self.raw, attr)
 

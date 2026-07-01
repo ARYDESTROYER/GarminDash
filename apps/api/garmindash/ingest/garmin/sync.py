@@ -35,10 +35,10 @@ LOGIN_FAILURE_CIRCUIT_THRESHOLD = 2
 class SyncOutcome(str, Enum):
     """Result of pulling a single date/window (drives watermark advance)."""
 
-    DATA = "data"          # success, at least one point
-    EMPTY = "empty"        # success, no data ("synced, no data")
+    DATA = "data"  # success, at least one point
+    EMPTY = "empty"  # success, no data ("synced, no data")
     RATE_LIMITED = "rate_limited"  # 429 — STOP, back off, do not advance
-    ERROR = "error"        # transport/auth error — retry, do not advance
+    ERROR = "error"  # transport/auth error — retry, do not advance
 
 
 @dataclass(frozen=True)
@@ -111,9 +111,7 @@ def should_advance_watermark(outcome: SyncOutcome) -> bool:
     return outcome in (SyncOutcome.DATA, SyncOutcome.EMPTY)
 
 
-def next_watermark(
-    current: date | None, window: SyncWindow, outcome: SyncOutcome
-) -> date | None:
+def next_watermark(current: date | None, window: SyncWindow, outcome: SyncOutcome) -> date | None:
     """New watermark after processing ``window`` with ``outcome``.
 
     Advances to ``window.end`` on DATA/EMPTY; otherwise returns ``current``
@@ -148,9 +146,7 @@ def backoff_next(
     return min(duration, cap)
 
 
-def backoff_until(
-    now: datetime, consecutive_429: int, **kwargs: timedelta
-) -> datetime:
+def backoff_until(now: datetime, consecutive_429: int, **kwargs: timedelta) -> datetime:
     """Absolute UTC instant to resume after a 429 (``now + backoff_next``)."""
     return now + backoff_next(consecutive_429, **kwargs)
 

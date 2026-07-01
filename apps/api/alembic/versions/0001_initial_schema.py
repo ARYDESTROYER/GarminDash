@@ -307,9 +307,7 @@ def _create_tables() -> None:
         sa.Column("watermark_date", sa.Date()),
         sa.Column("last_sync_at", sa.DateTime(timezone=True)),
         sa.Column("last_sync_status", sa.Text()),
-        sa.Column(
-            "circuit_open", sa.Boolean(), server_default=sa.text("false"), nullable=False
-        ),
+        sa.Column("circuit_open", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("backoff_until", sa.DateTime(timezone=True)),
         sa.Column(
             "consecutive_login_failures",
@@ -421,9 +419,7 @@ def _create_indexes() -> None:
 
     # doc_chunks: btree on effective_date, GIN on loinc_codes for metadata pre-filter (§4.8).
     op.create_index("ix_doc_chunks_effective_date", "doc_chunks", ["effective_date"])
-    op.execute(
-        "CREATE INDEX ix_doc_chunks_loinc_codes ON doc_chunks USING gin (loinc_codes)"
-    )
+    op.execute("CREATE INDEX ix_doc_chunks_loinc_codes ON doc_chunks USING gin (loinc_codes)")
 
     op.execute("CREATE INDEX ix_audit_log_recorded ON audit_log (recorded DESC)")
 
@@ -510,9 +506,7 @@ def _create_columnstore_policy() -> None:
         """
     )
     # No retention policy — lifetime record.
-    op.execute(
-        "SELECT add_compression_policy('observation', compress_after => INTERVAL '14 days')"
-    )
+    op.execute("SELECT add_compression_policy('observation', compress_after => INTERVAL '14 days')")
 
 
 # --------------------------------------------------------------------------- #

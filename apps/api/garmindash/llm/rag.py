@@ -122,9 +122,7 @@ def prepare_query(text: str) -> str:
 # --- Reciprocal Rank Fusion (pure) --------------------------------------------
 
 
-def reciprocal_rank_fusion(
-    rankings: list[list[str]], *, k: int = 60
-) -> list[tuple[str, float]]:
+def reciprocal_rank_fusion(rankings: list[list[str]], *, k: int = 60) -> list[tuple[str, float]]:
     """Fuse multiple ranked ID lists via RRF (k=60 default), highest score first.
 
     ``score(id) = sum(1 / (k + rank_i))`` over each ranking the id appears in

@@ -229,9 +229,7 @@ def test_run_readonly_sql_tool_schema() -> None:
 # --- Hypothesis: guard never accepts a forbidden keyword ----------------------
 
 
-@given(
-    kw=st.sampled_from(["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "TRUNCATE"])
-)
+@given(kw=st.sampled_from(["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "TRUNCATE"]))
 def test_property_forbidden_keyword_always_rejected(kw: str) -> None:
     with pytest.raises(SqlGuardError):
         validate_readonly_sql(f"{kw} INTO t VALUES (1)")

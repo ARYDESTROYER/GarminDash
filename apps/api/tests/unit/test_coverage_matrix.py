@@ -94,8 +94,12 @@ def test_all_labs_are_official_loinc_laboratory() -> None:
 
 def test_no_garmin_score_uses_percent_unit() -> None:
     """Proprietary 0-100 scores must be {score}/1, never % (design rule §1.5)."""
-    for key in ("garmin.stress", "garmin.body_battery", "garmin.training_readiness",
-                "garmin.sleep_score"):
+    for key in (
+        "garmin.stress",
+        "garmin.body_battery",
+        "garmin.training_readiness",
+        "garmin.sleep_score",
+    ):
         assert MATRIX[key].ucum_code in ("{score}", "1"), f"{key} must be score-typed"
 
 

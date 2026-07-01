@@ -115,9 +115,7 @@ class Observation(Base):
         nullable=False,
     )
     source_ref: Mapped[str | None] = mapped_column(Text)
-    ingested_at: Mapped[dt.datetime] = mapped_column(
-        _TZ, nullable=False, server_default=func.now()
-    )
+    ingested_at: Mapped[dt.datetime] = mapped_column(_TZ, nullable=False, server_default=func.now())
 
     __table_args__ = (
         # The composite PK (effective_time, effective_date, user_id, loinc_code,
@@ -251,13 +249,9 @@ class Report(Base):
     # COMPRESSION lz4 applied via raw DDL in the migration.
     extracted_text: Mapped[str | None] = mapped_column(Text)
     page_count: Mapped[int | None] = mapped_column(Integer)
-    created_at: Mapped[dt.datetime] = mapped_column(
-        _TZ, nullable=False, server_default=func.now()
-    )
+    created_at: Mapped[dt.datetime] = mapped_column(_TZ, nullable=False, server_default=func.now())
 
-    __table_args__ = (
-        UniqueConstraint("source_pdf_hash", name="uq_reports_source_pdf_hash"),
-    )
+    __table_args__ = (UniqueConstraint("source_pdf_hash", name="uq_reports_source_pdf_hash"),)
 
 
 class RawPayload(Base):
@@ -279,13 +273,9 @@ class RawPayload(Base):
     payload_json: Mapped[dict | None] = mapped_column(JSONB)
     payload_pdf: Mapped[bytes | None] = mapped_column(LargeBinary)
     payload_text: Mapped[str | None] = mapped_column(Text)
-    ingested_at: Mapped[dt.datetime] = mapped_column(
-        _TZ, nullable=False, server_default=func.now()
-    )
+    ingested_at: Mapped[dt.datetime] = mapped_column(_TZ, nullable=False, server_default=func.now())
 
-    __table_args__ = (
-        UniqueConstraint("content_hash", name="uq_raw_payloads_content_hash"),
-    )
+    __table_args__ = (UniqueConstraint("content_hash", name="uq_raw_payloads_content_hash"),)
 
 
 class DocChunk(Base):
@@ -388,9 +378,7 @@ class DerivedMetric(Base):
     metric_key: Mapped[str] = mapped_column(Text, primary_key=True)
     value_num: Mapped[float | None] = mapped_column(Double)
     inputs: Mapped[dict | None] = mapped_column(JSONB)
-    computed_at: Mapped[dt.datetime] = mapped_column(
-        _TZ, nullable=False, server_default=func.now()
-    )
+    computed_at: Mapped[dt.datetime] = mapped_column(_TZ, nullable=False, server_default=func.now())
 
 
 class ProviderConsent(Base):

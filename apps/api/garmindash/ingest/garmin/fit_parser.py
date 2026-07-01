@@ -55,9 +55,7 @@ def deg_to_semicircles(degrees: float) -> int:
     return round(degrees * _SEMICIRCLE_SCALE / 180.0)
 
 
-def reconstruct_timestamp_16(
-    prev_timestamp: int, timestamp_16: int
-) -> int:
+def reconstruct_timestamp_16(prev_timestamp: int, timestamp_16: int) -> int:
     """Expand a rolling uint16 ``timestamp_16`` against a full reference timestamp.
 
     Monitoring / HR FIT messages carry a compressed 16-bit sub-second-resolution

@@ -160,18 +160,22 @@ def test_circuit_opens_after_two_failures() -> None:
 
 # --------------------------------------------------------------------------- GDPR dispatch
 def test_dispatch_for_known_suffixes() -> None:
-    assert gdpr_import.dispatch_for(
-        "DI_CONNECT/DI-Connect-Wellness/2026_2026_123_sleepData.json"
-    ) is gdpr_import.parse_sleep_data
-    assert gdpr_import.dispatch_for(
-        "DI-Connect-Aggregator/UDSFile_20260701.json"
-    ) is gdpr_import.parse_uds_aggregator
-    assert gdpr_import.dispatch_for(
-        "DI-Connect-Metrics/MetricsMaxMetData_20260701.json"
-    ) is gdpr_import.parse_max_met
-    assert gdpr_import.dispatch_for(
-        "DI-Connect-Wellness/x_userBioMetrics.json"
-    ) is gdpr_import.parse_biometrics
+    assert (
+        gdpr_import.dispatch_for("DI_CONNECT/DI-Connect-Wellness/2026_2026_123_sleepData.json")
+        is gdpr_import.parse_sleep_data
+    )
+    assert (
+        gdpr_import.dispatch_for("DI-Connect-Aggregator/UDSFile_20260701.json")
+        is gdpr_import.parse_uds_aggregator
+    )
+    assert (
+        gdpr_import.dispatch_for("DI-Connect-Metrics/MetricsMaxMetData_20260701.json")
+        is gdpr_import.parse_max_met
+    )
+    assert (
+        gdpr_import.dispatch_for("DI-Connect-Wellness/x_userBioMetrics.json")
+        is gdpr_import.parse_biometrics
+    )
 
 
 def test_dispatch_for_unknown_returns_none() -> None:
@@ -184,11 +188,15 @@ def test_dispatch_case_insensitive() -> None:
 
 
 def test_parse_json_file_uses_calendar_date_bucket() -> None:
-    body = json.dumps([{
-        "calendarDate": "2026-07-01",
-        "sleepTimeSeconds": 27000,
-        "deepSleepSeconds": 5400,
-    }]).encode()
+    body = json.dumps(
+        [
+            {
+                "calendarDate": "2026-07-01",
+                "sleepTimeSeconds": 27000,
+                "deepSleepSeconds": 5400,
+            }
+        ]
+    ).encode()
     points = gdpr_import.parse_json_file("x_sleepData.json", body)
     assert points
     assert all(p.effective_date == date(2026, 7, 1) for p in points)
@@ -223,11 +231,13 @@ def test_import_zip_iterates_all_di_connect_dirs() -> None:
     sleep = json.dumps([{"calendarDate": "2026-07-01", "sleepTimeSeconds": 27000}]).encode()
     uds = json.dumps([{"calendarDate": "2026-07-01", "totalSteps": 12045}]).encode()
     unknown = json.dumps([{"calendarDate": "2026-07-01"}]).encode()
-    data = _make_zip({
-        "DI_CONNECT/DI-Connect-Wellness/2026_123_sleepData.json": sleep,
-        "DI_CONNECT/DI-Connect-Aggregator/UDSFile_1.json": uds,
-        "DI_CONNECT/DI-Connect-User/user_profile.json": unknown,  # unknown suffix
-    })
+    data = _make_zip(
+        {
+            "DI_CONNECT/DI-Connect-Wellness/2026_123_sleepData.json": sleep,
+            "DI_CONNECT/DI-Connect-Aggregator/UDSFile_1.json": uds,
+            "DI_CONNECT/DI-Connect-User/user_profile.json": unknown,  # unknown suffix
+        }
+    )
     points = gdpr_import.import_zip(data)
     keys = {p.metric_key for p in points}
     assert "garmin.sleep_total" in keys
@@ -253,9 +263,18 @@ def test_endpoints_method_map_is_pure_and_complete() -> None:
     from garmindash.ingest.garmin.endpoints import METHOD_MAP
 
     for logical in (
-        "sleep", "hrv", "stress", "spo2", "rhr", "training_readiness",
-        "max_metrics", "user_summary", "body_battery", "daily_steps",
-        "activities_by_date", "download_activity",
+        "sleep",
+        "hrv",
+        "stress",
+        "spo2",
+        "rhr",
+        "training_readiness",
+        "max_metrics",
+        "user_summary",
+        "body_battery",
+        "daily_steps",
+        "activities_by_date",
+        "download_activity",
     ):
         assert logical in METHOD_MAP
     assert METHOD_MAP["sleep"] == "get_sleep_data"

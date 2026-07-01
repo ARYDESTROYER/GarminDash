@@ -205,12 +205,24 @@ async def test_trend_status_filter_excludes_unverified(session):
     await upsert_lab_results(
         session,
         [
-            _lab_row(ingest_key="f" * 64, status="final", value_num=5.0,
-                     collected_at=datetime(2026, 5, 1, tzinfo=UTC)),
-            _lab_row(ingest_key="p" * 64, status="preliminary", value_num=9.9,
-                     collected_at=datetime(2026, 6, 1, tzinfo=UTC)),
-            _lab_row(ingest_key="e" * 64, status="entered-in-error", value_num=8.8,
-                     collected_at=datetime(2026, 6, 2, tzinfo=UTC)),
+            _lab_row(
+                ingest_key="f" * 64,
+                status="final",
+                value_num=5.0,
+                collected_at=datetime(2026, 5, 1, tzinfo=UTC),
+            ),
+            _lab_row(
+                ingest_key="p" * 64,
+                status="preliminary",
+                value_num=9.9,
+                collected_at=datetime(2026, 6, 1, tzinfo=UTC),
+            ),
+            _lab_row(
+                ingest_key="e" * 64,
+                status="entered-in-error",
+                value_num=8.8,
+                collected_at=datetime(2026, 6, 2, tzinfo=UTC),
+            ),
         ],
     )
     trend = await get_lab_trend(session, user_id=1, analyte_code="4548-4")
@@ -247,9 +259,7 @@ async def test_audit_append_only_hash_chain(session):
 
     assert await get_last_hash(session) == GENESIS_HASH
 
-    r1 = await write_audit(
-        session, {"action": "C", "outcome": 0, "provider": "ollama_chat"}
-    )
+    r1 = await write_audit(session, {"action": "C", "outcome": 0, "provider": "ollama_chat"})
     r2 = await write_audit(
         session, {"action": "R", "outcome": 0, "provider": "anthropic", "is_egress": True}
     )

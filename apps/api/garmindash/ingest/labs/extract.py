@@ -200,8 +200,7 @@ def map_headers(headers: list[str], profile: ColumnProfile) -> dict[str, int]:
 # --------------------------------------------------------------------------- #
 
 _LABS_EXTRA_HINT = (
-    "requires the 'labs' extra (pdfplumber/camelot-py); install with "
-    "`pip install garmindash[labs]`"
+    "requires the 'labs' extra (pdfplumber/camelot-py); install with `pip install garmindash[labs]`"
 )
 
 

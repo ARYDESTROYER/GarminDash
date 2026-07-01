@@ -158,12 +158,8 @@ def test_glucose_roundtrip(mgdl: float) -> None:
 
 @given(st.floats(min_value=0.5, max_value=20.0, allow_nan=False, allow_infinity=False))
 def test_creatinine_roundtrip(mgdl: float) -> None:
-    umol = convert(
-        mgdl, metric_key="lab.creatinine", from_unit="mg/dL", to_unit="umol/L"
-    )
-    back = convert(
-        umol, metric_key="lab.creatinine", from_unit="umol/L", to_unit="mg/dL"
-    )
+    umol = convert(mgdl, metric_key="lab.creatinine", from_unit="mg/dL", to_unit="umol/L")
+    back = convert(umol, metric_key="lab.creatinine", from_unit="umol/L", to_unit="mg/dL")
     assert back == pytest.approx(mgdl, rel=1e-9)
 
 

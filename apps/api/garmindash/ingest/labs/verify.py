@@ -112,8 +112,7 @@ def route(signals: dict[str, float | bool]) -> ConfidenceResult:
         bucket = ReviewBucket.REVIEW
 
     coerced = {
-        k: (1.0 if v is True else 0.0 if v is False else float(v))
-        for k, v in signals.items()
+        k: (1.0 if v is True else 0.0 if v is False else float(v)) for k, v in signals.items()
     }
     return ConfidenceResult(
         gd_confidence=round(conf, 4),

@@ -128,9 +128,7 @@ async def test_sri_derived_metric_roundtrips(session) -> None:
         inputs=json.dumps({"n_day_pairs": res.n_day_pairs, "n_days": res.n_days}),
     )
 
-    got = await _read_derived(
-        session, day=day, metric_key=MetricKey.DERIVED_SLEEP_REGULARITY.value
-    )
+    got = await _read_derived(session, day=day, metric_key=MetricKey.DERIVED_SLEEP_REGULARITY.value)
     assert got is not None
     value_num, inputs = got
     assert value_num == pytest.approx(100.0)

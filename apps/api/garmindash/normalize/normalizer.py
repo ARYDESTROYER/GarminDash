@@ -22,9 +22,7 @@ from garmindash.normalize.units import convert
 log = structlog.get_logger(__name__)
 
 # valid `source` values (ARCHITECTURE §4.2 / BUILD_CONTRACT).
-VALID_SOURCES = frozenset(
-    {"gdpr_export", "connect_api", "lab_pdf", "manual"}
-)
+VALID_SOURCES = frozenset({"gdpr_export", "connect_api", "lab_pdf", "manual"})
 
 
 @dataclass(frozen=True)
@@ -79,9 +77,7 @@ def normalize_metric(
         )
 
     if source not in VALID_SOURCES:
-        raise ValueError(
-            f"invalid source {source!r}; expected one of {sorted(VALID_SOURCES)}"
-        )
+        raise ValueError(f"invalid source {source!r}; expected one of {sorted(VALID_SOURCES)}")
 
     value_num: float | None = None
     if value is not None:

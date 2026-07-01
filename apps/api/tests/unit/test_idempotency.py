@@ -125,9 +125,7 @@ def test_canonical_json_is_valid_json_and_roundtrips_keys(d):
     assert parsed == d
 
 
-@given(
-    st.dictionaries(st.text(min_size=1, max_size=6), st.integers(), min_size=1, max_size=6)
-)
+@given(st.dictionaries(st.text(min_size=1, max_size=6), st.integers(), min_size=1, max_size=6))
 def test_canonical_json_key_order_is_sorted(d):
     out = canonical_json(d)
     parsed_keys = list(json.loads(out).keys())
@@ -220,9 +218,7 @@ def test_lab_ingest_key_patient_int_and_str_agree():
 
 
 def test_observation_dedup_tuple_shape():
-    t = observation_dedup_tuple(
-        effective_date=date(2026, 7, 2), user_id=1, loinc_code="8867-4"
-    )
+    t = observation_dedup_tuple(effective_date=date(2026, 7, 2), user_id=1, loinc_code="8867-4")
     assert t == ("2026-07-02", 1, "8867-4", 0)
 
 

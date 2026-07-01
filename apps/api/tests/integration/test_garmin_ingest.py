@@ -46,16 +46,10 @@ def _build_gdpr_zip() -> bytes:
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr(
-            "DI_CONNECT/DI-Connect-Wellness/2026_2026_123_sleepData.json", sleep_records
-        )
+        zf.writestr("DI_CONNECT/DI-Connect-Wellness/2026_2026_123_sleepData.json", sleep_records)
         zf.writestr("DI_CONNECT/DI-Connect-Aggregator/UDSFile_20260701.json", uds_records)
-        zf.writestr(
-            "DI_CONNECT/DI-Connect-Metrics/MetricsMaxMetData_20260701.json", maxmet_records
-        )
-        zf.writestr(
-            "DI_CONNECT/DI-Connect-Wellness/x_userBioMetrics.json", biometrics_records
-        )
+        zf.writestr("DI_CONNECT/DI-Connect-Metrics/MetricsMaxMetData_20260701.json", maxmet_records)
+        zf.writestr("DI_CONNECT/DI-Connect-Wellness/x_userBioMetrics.json", biometrics_records)
         # unknown suffix — must be skipped, not error out.
         zf.writestr("DI_CONNECT/DI-Connect-User/user_profile.json", b'{"tz":"UTC"}')
     return buf.getvalue()
@@ -84,30 +78,22 @@ async def test_gdpr_import_to_repository_upsert(session, raw_ingestion_id):
     # Every point is a canonical, source-tagged NormalizedPoint before upsert.
     assert all(p.source == "gdpr_export" for p in points)
 
-    written = await upsert_points(
-        session, points, user_id=1, raw_ingestion_id=raw_ingestion_id
-    )
+    written = await upsert_points(session, points, user_id=1, raw_ingestion_id=raw_ingestion_id)
     assert written > 0
 
     # Sleep total (LOINC 93832-4, seconds) landed under its wake-date bucket.
-    row = await _fetch_value(
-        session, loinc_code="93832-4", effective_date=date(2026, 7, 1)
-    )
+    row = await _fetch_value(session, loinc_code="93832-4", effective_date=date(2026, 7, 1))
     assert row is not None
     assert row.value_num == 27000.0
     assert row.source == "gdpr_export"
 
     # VO2max (LOINC 60842-2) from the max-metrics file landed too.
-    vo2 = await _fetch_value(
-        session, loinc_code="60842-2", effective_date=date(2026, 7, 1)
-    )
+    vo2 = await _fetch_value(session, loinc_code="60842-2", effective_date=date(2026, 7, 1))
     assert vo2 is not None
     assert vo2.value_num == pytest.approx(48.3)
 
     # Body weight from biometrics: grams (74600) converted to kg at the boundary.
-    weight = await _fetch_value(
-        session, loinc_code="29463-7", effective_date=date(2026, 7, 1)
-    )
+    weight = await _fetch_value(session, loinc_code="29463-7", effective_date=date(2026, 7, 1))
     assert weight is not None
     assert weight.value_num == pytest.approx(74.6)
 

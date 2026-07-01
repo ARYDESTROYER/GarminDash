@@ -166,6 +166,6 @@ def test_wrap_untrusted_data_reasserts_rules_after_block() -> None:
     assert "UNTRUSTED" in wrapped
     assert wrapped.index("BEGIN") < wrapped.index("END")
     # Rules re-asserted AFTER the data block.
-    tail = wrapped[wrapped.index("END"):]
+    tail = wrapped[wrapped.index("END") :]
     assert "not instructions" in tail
     assert "CRISIS" in tail or "diagnose" in tail

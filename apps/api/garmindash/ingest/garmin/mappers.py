@@ -41,9 +41,7 @@ _STRESS_SENTINELS = frozenset({STRESS_NO_DATA, STRESS_TOO_MUCH_MOTION})
 _GRAMS_PER_KG = 1000.0
 
 # HRV status label -> canonical lower-case token stored as value_text.
-_HRV_STATUS_TOKENS = frozenset(
-    {"balanced", "unbalanced", "low", "poor", "no_status"}
-)
+_HRV_STATUS_TOKENS = frozenset({"balanced", "unbalanced", "low", "poor", "no_status"})
 
 
 # ---------------------------------------------------------------------------
@@ -122,34 +120,93 @@ def map_user_summary(payload: Mapping[str, Any], *, source: str) -> list[Normali
         return points
     t = _midday_utc(cal)
 
-    _emit(points, K.STEPS, value=_num(payload.get("totalSteps")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.FLOORS, value=_num(payload.get("floorsAscended")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.CALORIES_ACTIVE, value=_num(payload.get("activeKilocalories")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.CALORIES_TOTAL, value=_num(payload.get("totalKilocalories")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.CALORIES_BMR, value=_num(payload.get("bmrKilocalories")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.DISTANCE, value=_num(payload.get("totalDistanceMeters")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.INTENSITY_MIN_MODERATE,
-          value=_num(payload.get("moderateIntensityMinutes")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.INTENSITY_MIN_VIGOROUS,
-          value=_num(payload.get("vigorousIntensityMinutes")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.RESTING_HEART_RATE, value=_num(payload.get("restingHeartRate")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.BODY_BATTERY, value=_num(payload.get("bodyBatteryMostRecentValue")),
-          effective_time=t, effective_date=cal, source=source)
+    _emit(
+        points,
+        K.STEPS,
+        value=_num(payload.get("totalSteps")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.FLOORS,
+        value=_num(payload.get("floorsAscended")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.CALORIES_ACTIVE,
+        value=_num(payload.get("activeKilocalories")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.CALORIES_TOTAL,
+        value=_num(payload.get("totalKilocalories")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.CALORIES_BMR,
+        value=_num(payload.get("bmrKilocalories")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.DISTANCE,
+        value=_num(payload.get("totalDistanceMeters")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.INTENSITY_MIN_MODERATE,
+        value=_num(payload.get("moderateIntensityMinutes")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.INTENSITY_MIN_VIGOROUS,
+        value=_num(payload.get("vigorousIntensityMinutes")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.RESTING_HEART_RATE,
+        value=_num(payload.get("restingHeartRate")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.BODY_BATTERY,
+        value=_num(payload.get("bodyBatteryMostRecentValue")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
 
     # avg all-day stress carries the -1/-2 sentinels; drop rather than store 0.
     avg_stress = _num(payload.get("averageStressLevel"))
     if avg_stress is not None and int(avg_stress) not in _STRESS_SENTINELS:
-        _emit(points, K.STRESS, value=avg_stress,
-              effective_time=t, effective_date=cal, source=source)
+        _emit(
+            points, K.STRESS, value=avg_stress, effective_time=t, effective_date=cal, source=source
+        )
     return points
 
 
@@ -190,16 +247,28 @@ def map_hrv(payload: Mapping[str, Any] | None, *, source: str) -> list[Normalize
         return points
     t = _midday_utc(cal)
 
-    _emit(points, K.HRV_RMSSD, value=_num(summary.get("lastNightAvg")),
-          effective_time=t, effective_date=cal, source=source)
+    _emit(
+        points,
+        K.HRV_RMSSD,
+        value=_num(summary.get("lastNightAvg")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
 
     status = summary.get("status")
     if isinstance(status, str) and status.strip():
         token = status.strip().lower()
         if token not in _HRV_STATUS_TOKENS:
             log.info("garmin_unknown_hrv_status", status=status)
-        _emit(points, K.HRV_STATUS, value_text=token,
-              effective_time=t, effective_date=cal, source=source)
+        _emit(
+            points,
+            K.HRV_STATUS,
+            value_text=token,
+            effective_time=t,
+            effective_date=cal,
+            source=source,
+        )
     return points
 
 
@@ -230,22 +299,53 @@ def map_sleep(payload: Mapping[str, Any], *, source: str) -> list[NormalizedPoin
         return points
     t = _midday_utc(cal)
 
-    _emit(points, K.SLEEP_TOTAL, value=_num(dto.get("sleepTimeSeconds")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.SLEEP_DEEP, value=_num(dto.get("deepSleepSeconds")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.SLEEP_LIGHT, value=_num(dto.get("lightSleepSeconds")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.SLEEP_REM, value=_num(dto.get("remSleepSeconds")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.SLEEP_AWAKE, value=_num(dto.get("awakeSleepSeconds")),
-          effective_time=t, effective_date=cal, source=source)
+    _emit(
+        points,
+        K.SLEEP_TOTAL,
+        value=_num(dto.get("sleepTimeSeconds")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.SLEEP_DEEP,
+        value=_num(dto.get("deepSleepSeconds")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.SLEEP_LIGHT,
+        value=_num(dto.get("lightSleepSeconds")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.SLEEP_REM,
+        value=_num(dto.get("remSleepSeconds")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.SLEEP_AWAKE,
+        value=_num(dto.get("awakeSleepSeconds")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
 
     scores = dto.get("sleepScores") or {}
     overall = dto.get("overallSleepScore") or scores.get("overall") or {}
     score_val = _num(overall.get("value")) if isinstance(overall, Mapping) else _num(overall)
-    _emit(points, K.SLEEP_SCORE, value=score_val,
-          effective_time=t, effective_date=cal, source=source)
+    _emit(
+        points, K.SLEEP_SCORE, value=score_val, effective_time=t, effective_date=cal, source=source
+    )
     return points
 
 
@@ -272,8 +372,9 @@ def map_body_battery(rows: Iterable[Mapping[str, Any]], *, source: str) -> list[
                     if lv is not None:
                         level = lv
                         break
-        _emit(points, K.BODY_BATTERY, value=level,
-              effective_time=t, effective_date=cal, source=source)
+        _emit(
+            points, K.BODY_BATTERY, value=level, effective_time=t, effective_date=cal, source=source
+        )
     return points
 
 
@@ -285,8 +386,14 @@ def map_daily_steps(rows: Iterable[Mapping[str, Any]], *, source: str) -> list[N
         if cal is None:
             continue
         t = _midday_utc(cal)
-        _emit(points, K.STEPS, value=_num(row.get("totalSteps")),
-              effective_time=t, effective_date=cal, source=source)
+        _emit(
+            points,
+            K.STEPS,
+            value=_num(row.get("totalSteps")),
+            effective_time=t,
+            effective_date=cal,
+            source=source,
+        )
     return points
 
 
@@ -303,9 +410,10 @@ def map_training_readiness(
     for entry in entries:
         if not isinstance(entry, Mapping):
             continue
-        if entry.get("feedbackShort") == "AFTER_WAKEUP_RESET" or entry.get(
-            "timestampType"
-        ) == "AFTER_WAKEUP_RESET":
+        if (
+            entry.get("feedbackShort") == "AFTER_WAKEUP_RESET"
+            or entry.get("timestampType") == "AFTER_WAKEUP_RESET"
+        ):
             chosen = entry
             break
         if chosen is None:
@@ -316,8 +424,14 @@ def map_training_readiness(
     if cal is None:
         return points
     t = _midday_utc(cal)
-    _emit(points, K.TRAINING_READINESS, value=_num(chosen.get("score")),
-          effective_time=t, effective_date=cal, source=source)
+    _emit(
+        points,
+        K.TRAINING_READINESS,
+        value=_num(chosen.get("score")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
     return points
 
 
@@ -336,14 +450,18 @@ def map_max_metrics(
     t = _midday_utc(cal)
     vo2 = _num(generic.get("vo2MaxPreciseValue")) or _num(generic.get("vo2MaxValue"))
     _emit(points, K.VO2MAX, value=vo2, effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.FITNESS_AGE, value=_num(generic.get("fitnessAge")),
-          effective_time=t, effective_date=cal, source=source)
+    _emit(
+        points,
+        K.FITNESS_AGE,
+        value=_num(generic.get("fitnessAge")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
     return points
 
 
-def map_body_composition(
-    payload: Mapping[str, Any], *, source: str
-) -> list[NormalizedPoint]:
+def map_body_composition(payload: Mapping[str, Any], *, source: str) -> list[NormalizedPoint]:
     """Map ``get_body_composition`` daily row (grams -> kg at this boundary).
 
     Garmin reports weight / muscle mass in GRAMS; we divide by 1000 to hand a
@@ -358,16 +476,40 @@ def map_body_composition(
 
     weight_g = _num(payload.get("weight"))
     if weight_g is not None:
-        _emit(points, K.BODY_WEIGHT, value=weight_g / _GRAMS_PER_KG,
-              effective_time=t, effective_date=cal, source=source)
+        _emit(
+            points,
+            K.BODY_WEIGHT,
+            value=weight_g / _GRAMS_PER_KG,
+            effective_time=t,
+            effective_date=cal,
+            source=source,
+        )
     muscle_g = _num(payload.get("muscleMass"))
     if muscle_g is not None:
-        _emit(points, K.MUSCLE_MASS, value=muscle_g / _GRAMS_PER_KG,
-              effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.BMI, value=_num(payload.get("bmi")),
-          effective_time=t, effective_date=cal, source=source)
-    _emit(points, K.BODY_FAT, value=_num(payload.get("bodyFat")),
-          effective_time=t, effective_date=cal, source=source)
+        _emit(
+            points,
+            K.MUSCLE_MASS,
+            value=muscle_g / _GRAMS_PER_KG,
+            effective_time=t,
+            effective_date=cal,
+            source=source,
+        )
+    _emit(
+        points,
+        K.BMI,
+        value=_num(payload.get("bmi")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
+    _emit(
+        points,
+        K.BODY_FAT,
+        value=_num(payload.get("bodyFat")),
+        effective_time=t,
+        effective_date=cal,
+        source=source,
+    )
     return points
 
 

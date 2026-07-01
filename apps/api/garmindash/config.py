@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     enable_egress: bool = False
     enable_metrics: bool = False
 
+    # Serve deterministic mock data instead of querying the DB. Default True so
+    # the app + unit tests run without a database; production sets
+    # USE_MOCK_DATA=false (with DATABASE_URL) to serve real ingested data.
+    use_mock_data: bool = True
+
     # --- LLM model aliases (§8.2) ----------------------------------------
     llm_default_alias: str = "local-qwen"
     llm_local_model: str = "ollama_chat/qwen3:32b"

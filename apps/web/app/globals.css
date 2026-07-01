@@ -1,0 +1,214 @@
+@import "tailwindcss";
+
+/* Dark-first: .dark is the default (set on <html> by ThemeProvider). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * GarminDash design system.
+ * Dark-first, information-dense clinical UI.
+ * Okabe-Ito CVD-safe status palette exposed as CSS custom properties.
+ * Every status color is paired with a lucide icon + text label in the UI
+ * (see components/status.tsx) — color is never the sole channel (WCAG 1.4.1).
+ */
+
+:root {
+  --radius: 0.5rem;
+
+  /* Okabe-Ito CVD-safe status palette (fixed hex, identical in both themes). */
+  --status-normal: #009e73;
+  --status-warning: #e69f00;
+  --status-critical: #d55e00;
+  --status-info: #0072b2;
+
+  /* Foreground colors to place ON the status swatches (contrast-checked). */
+  --status-normal-foreground: #00120c;
+  --status-warning-foreground: #1a1200;
+  --status-critical-foreground: #200d00;
+  --status-info-foreground: #001522;
+
+  /* Sleep-stage palette (Okabe-Ito subset). */
+  --sleep-awake: #e69f00;
+  --sleep-rem: #cc79a7;
+  --sleep-light: #56b4e9;
+  --sleep-deep: #0072b2;
+
+  /* Full Okabe-Ito swatches for chart series. */
+  --oi-black: #000000;
+  --oi-orange: #e69f00;
+  --oi-sky: #56b4e9;
+  --oi-green: #009e73;
+  --oi-yellow: #f0e442;
+  --oi-blue: #0072b2;
+  --oi-vermillion: #d55e00;
+  --oi-purple: #cc79a7;
+
+  /* Light theme semantic tokens. */
+  --background: #f8fafb;
+  --foreground: #0b1215;
+  --card: #ffffff;
+  --card-foreground: #0b1215;
+  --popover: #ffffff;
+  --popover-foreground: #0b1215;
+  --primary: #0072b2;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f4;
+  --secondary-foreground: #0b1215;
+  --muted: #eef2f4;
+  --muted-foreground: #566270;
+  --accent: #e6eef3;
+  --accent-foreground: #0b1215;
+  --destructive: #d55e00;
+  --destructive-foreground: #ffffff;
+  --border: #dde3e8;
+  --input: #dde3e8;
+  --ring: #0072b2;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0b1215;
+  --sidebar-primary: #0072b2;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef2f4;
+  --sidebar-accent-foreground: #0b1215;
+  --sidebar-border: #dde3e8;
+  --sidebar-ring: #0072b2;
+
+  --chart-grid: #e2e8ec;
+  --chart-axis: #566270;
+}
+
+.dark {
+  /* Dark theme semantic tokens (the default experience). */
+  --background: #0a0e12;
+  --foreground: #e6edf3;
+  --card: #11161c;
+  --card-foreground: #e6edf3;
+  --popover: #11161c;
+  --popover-foreground: #e6edf3;
+  --primary: #4aa3d8;
+  --primary-foreground: #04121c;
+  --secondary: #1a212a;
+  --secondary-foreground: #e6edf3;
+  --muted: #1a212a;
+  --muted-foreground: #9aa7b4;
+  --accent: #1e2731;
+  --accent-foreground: #e6edf3;
+  --destructive: #ff6b2c;
+  --destructive-foreground: #120600;
+  --border: #232c36;
+  --input: #232c36;
+  --ring: #4aa3d8;
+
+  --sidebar: #0d1218;
+  --sidebar-foreground: #e6edf3;
+  --sidebar-primary: #4aa3d8;
+  --sidebar-primary-foreground: #04121c;
+  --sidebar-accent: #1a212a;
+  --sidebar-accent-foreground: #e6edf3;
+  --sidebar-border: #232c36;
+  --sidebar-ring: #4aa3d8;
+
+  --chart-grid: #1e2731;
+  --chart-axis: #9aa7b4;
+}
+
+/* Map semantic tokens into Tailwind's theme so utilities like bg-card work. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Status tokens usable as bg-status-normal etc. */
+  --color-status-normal: var(--status-normal);
+  --color-status-normal-foreground: var(--status-normal-foreground);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-foreground: var(--status-warning-foreground);
+  --color-status-critical: var(--status-critical);
+  --color-status-critical-foreground: var(--status-critical-foreground);
+  --color-status-info: var(--status-info);
+  --color-status-info-foreground: var(--status-info-foreground);
+
+  --color-sleep-awake: var(--sleep-awake);
+  --color-sleep-rem: var(--sleep-rem);
+  --color-sleep-light: var(--sleep-light);
+  --color-sleep-deep: var(--sleep-deep);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  --font-mono:
+    ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  html:not(.dark) {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-feature-settings: "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Information-dense defaults. */
+  :root {
+    font-size: 15px;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+}
+
+/* Thin, unobtrusive scrollbars for dense data views. */
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

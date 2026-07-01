@@ -1,0 +1,113 @@
+"use client";
+
+/**
+ * TanStack Query v5 hooks. staleTime is inherited from the QueryClient
+ * defaults (60_000, set in app/providers.tsx per BUILD_CONTRACT §9.1).
+ */
+
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
+
+import {
+  getConsent,
+  getEgress,
+  getLabs,
+  getModels,
+  getReadiness,
+  getSyncState,
+  getTimeseries,
+  getToday,
+  putConsent,
+  verifyLab,
+  type LabsParams,
+  type TimeseriesParams,
+} from "@/lib/api";
+import type {
+  ConsentEntry,
+  EgressResponse,
+  LabsResponse,
+  LabVerifyRequest,
+  ModelAlias,
+  Readiness,
+  SyncState,
+  TimeseriesResponse,
+  TodayResponse,
+} from "@/lib/types";
+
+/** Centralized query keys so pages and prefetch stay in sync. */
+export const queryKeys = {
+  today: ["today"] as const,
+  readiness: ["readiness"] as const,
+  timeseries: (p: TimeseriesParams) => ["timeseries", p] as const,
+  labs: (p: LabsParams) => ["labs", p] as const,
+  consent: ["consent"] as const,
+  egress: ["egress"] as const,
+  sync: ["sync"] as const,
+  models: ["models"] as const,
+};
+
+export function useToday(): UseQueryResult<TodayResponse> {
+  return useQuery({ queryKey: queryKeys.today, queryFn: getToday });
+}
+
+export function useReadiness(): UseQueryResult<Readiness> {
+  return useQuery({ queryKey: queryKeys.readiness, queryFn: getReadiness });
+}
+
+export function useTimeseries(
+  params: TimeseriesParams,
+): UseQueryResult<TimeseriesResponse> {
+  return useQuery({
+    queryKey: queryKeys.timeseries(params),
+    queryFn: () => getTimeseries(params),
+    enabled: Boolean(params.loinc),
+  });
+}
+
+export function useLabs(params: LabsParams = {}): UseQueryResult<LabsResponse> {
+  return useQuery({
+    queryKey: queryKeys.labs(params),
+    queryFn: () => getLabs(params),
+  });
+}
+
+export function useConsent(): UseQueryResult<ConsentEntry[]> {
+  return useQuery({ queryKey: queryKeys.consent, queryFn: getConsent });
+}
+
+export function useEgress(): UseQueryResult<EgressResponse> {
+  return useQuery({ queryKey: queryKeys.egress, queryFn: getEgress });
+}
+
+export function useSyncState(): UseQueryResult<SyncState> {
+  return useQuery({ queryKey: queryKeys.sync, queryFn: getSyncState });
+}
+
+export function useModels(): UseQueryResult<ModelAlias[]> {
+  return useQuery({ queryKey: queryKeys.models, queryFn: getModels });
+}
+
+export function useVerifyLab() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; body: LabVerifyRequest }) =>
+      verifyLab(vars.id, vars.body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["labs"] });
+    },
+  });
+}
+
+export function useUpdateConsent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (entries: ConsentEntry[]) => putConsent(entries),
+    onSuccess: (data) => {
+      qc.setQueryData(queryKeys.consent, data);
+    },
+  });
+}

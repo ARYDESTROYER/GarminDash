@@ -1,0 +1,4 @@
+# supercronic crontab for the sync-worker (docs/ARCHITECTURE.md §5.1).
+# Container TZ is set via ${SYNC_TZ}; 04:00 is container-local, not UTC.
+# The sync is idempotent + backfill-aware, so a missed trigger self-heals.
+0 4 * * * python -m garmindash.sync_garmin

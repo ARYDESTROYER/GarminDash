@@ -71,9 +71,25 @@ cd apps/api && uv run pytest tests/unit
 
 ## Status
 
-Under active construction. The health-data-standard coverage gate is green; see
-the phased plan and definitions-of-done in
-[docs/ARCHITECTURE.md §13](docs/ARCHITECTURE.md).
+Working end-to-end skeleton with two acceptance gates green:
+
+- **Standard coverage gate** — 82 metrics coded to FHIR/LOINC/UCUM (56 official
+  LOINC + 26 crosswalked local codes); `test_coverage_matrix.py` enforces it.
+- **UI gate** — all 8 dashboard pages build (`next build`) and render (Playwright
+  8/8): Today, Trends, Sleep, Activity, Labs, Correlations, Chat, Settings —
+  dark-first, information-dense, WCAG color+icon+text status.
+
+**Tested:** 627 backend unit tests + 23 docker-gated integration tests, all
+Playwright smoke tests, `ruff`/`tsc`/`eslint` clean. The API serves rich
+deterministic **mock data** by default so the UI runs with no backend; set
+`USE_MOCK_DATA=false` (+ `DATABASE_URL`) to serve real ingested data through the
+repository layer.
+
+**Built, pending a live environment to exercise:** the Garmin daily sync +
+GDPR importer, lab-PDF pipeline, and LLM gateway are implemented and unit-tested
+at the logic layer; they require Garmin credentials / Ollama / a Postgres+
+TimescaleDB instance (Docker) to run against real inputs. See the phased plan and
+definitions-of-done in [docs/ARCHITECTURE.md §13](docs/ARCHITECTURE.md).
 
 ## License
 

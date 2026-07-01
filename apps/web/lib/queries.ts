@@ -7,6 +7,7 @@
 
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type UseQueryResult,
@@ -110,4 +111,20 @@ export function useUpdateConsent() {
       qc.setQueryData(queryKeys.consent, data);
     },
   });
+}
+
+/**
+ * One hook call for a DYNAMIC list of timeseries queries (TanStack useQueries),
+ * so callers can request N metrics without violating the rules of hooks.
+ */
+export function useTimeseriesList(
+  paramsList: TimeseriesParams[],
+): UseQueryResult<TimeseriesResponse>[] {
+  return useQueries({
+    queries: paramsList.map((params) => ({
+      queryKey: queryKeys.timeseries(params),
+      queryFn: () => getTimeseries(params),
+      enabled: Boolean(params.loinc),
+    })),
+  }) as UseQueryResult<TimeseriesResponse>[];
 }

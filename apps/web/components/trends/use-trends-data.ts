@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import { toColumnar } from "@/components/charts/UplotChart";
-import { useTimeseries } from "@/lib/queries";
+import { useTimeseriesList } from "@/lib/queries";
 import type { TimeseriesResponse } from "@/lib/types";
 
 import { METRIC_BY_LOINC, TREND_METRICS } from "./metrics";
@@ -36,8 +36,10 @@ export interface TrendsData {
  * pick the selected ones — TanStack Query caches, so idle series are cheap.
  */
 export function useTrendsData(selected: string[]): TrendsData {
-  // Fixed-length list of hook results, one per catalog metric.
-  const results = TREND_METRICS.map((m) => useTimeseries({ loinc: m.loinc }));
+  // One useQueries call for the fixed catalog — no rules-of-hooks violation.
+  const results = useTimeseriesList(
+    TREND_METRICS.map((m) => ({ loinc: m.loinc })),
+  );
 
   const selectedResults = TREND_METRICS.map((m, i) => ({
     loinc: m.loinc,

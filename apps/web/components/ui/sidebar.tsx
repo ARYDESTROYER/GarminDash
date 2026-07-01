@@ -177,7 +177,7 @@ const Sidebar = React.forwardRef<
         <div
           ref={ref}
           className={cn(
-            "flex h-full w-[--sidebar-width] flex-col bg-sidebar text-sidebar-foreground",
+            "flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground",
             className,
           )}
           {...props}
@@ -194,7 +194,7 @@ const Sidebar = React.forwardRef<
             data-sidebar="sidebar"
             data-mobile="true"
             side={side}
-            className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+            className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
             style={
               {
                 "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -221,18 +221,18 @@ const Sidebar = React.forwardRef<
       >
         <div
           className={cn(
-            "relative h-svh w-[--sidebar-width] bg-transparent transition-[width] duration-200 ease-linear",
+            "relative h-svh w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear",
             "group-data-[collapsible=offcanvas]:w-0",
-            "group-data-[collapsible=icon]:w-[--sidebar-width-icon]",
+            "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
           )}
         />
         <div
           className={cn(
-            "fixed inset-y-0 z-10 hidden h-svh w-[--sidebar-width] transition-[left,right,width] duration-200 ease-linear md:flex",
+            "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear md:flex",
             side === "left"
               ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
-            "group-data-[collapsible=icon]:w-[--sidebar-width-icon]",
+            "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
             side === "left" ? "border-r" : "border-l",
             "border-sidebar-border",
             className,
@@ -489,7 +489,7 @@ const SidebarMenuSkeleton = React.forwardRef<
     {...props}
   >
     {showIcon && <Skeleton className="size-4 rounded-md" />}
-    <Skeleton className="h-4 max-w-[--skeleton-width] flex-1" />
+    <Skeleton className="h-4 max-w-(--skeleton-width) flex-1" />
   </div>
 ));
 SidebarMenuSkeleton.displayName = "SidebarMenuSkeleton";

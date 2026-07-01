@@ -161,7 +161,6 @@ async function runMockStream(
   for (const w of words) {
     acc += w;
     patch({ content: acc });
-    // eslint-disable-next-line no-await-in-loop
     await sleep(18);
   }
   void current;
@@ -228,7 +227,6 @@ async function runSseStream(
   };
 
   for (;;) {
-    // eslint-disable-next-line no-await-in-loop
     const { done, value } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });

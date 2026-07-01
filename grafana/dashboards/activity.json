@@ -1,0 +1,176 @@
+{
+  "id": null,
+  "uid": "garmin-activity",
+  "title": "GarminDash — Activity",
+  "tags": ["garmin", "activity"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "15m",
+  "time": { "from": "now-30d", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "bucket",
+        "label": "Bucket",
+        "type": "interval",
+        "auto": true,
+        "auto_count": 200,
+        "auto_min": "1m",
+        "query": "1m,5m,15m,1h,6h,1d",
+        "current": { "text": "auto", "value": "$__auto_interval_bucket" },
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "name": "Lab draws",
+        "enable": true,
+        "iconColor": "rgba(0, 114, 178, 1)",
+        "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+        "target": {
+          "format": "table",
+          "rawSql": "SELECT effective_time AS time, concat(test_name, ' draw') AS text, concat_ws(',', 'lab', loinc_code) AS tags FROM lab_draws WHERE $__timeFilter(effective_time) ORDER BY effective_time"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "gauge",
+      "title": "Steps vs goal",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "max": 10000,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#D55E00", "value": null },
+              { "color": "#E69F00", "value": 5000 },
+              { "color": "#009E73", "value": 10000 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["last"], "fields": "", "values": false }, "showThresholdLabels": false, "showThresholdMarkers": true },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, '1d'), avg(value_num) AS \"Steps\" FROM observation WHERE loinc_code = '41950-7' AND $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Daily steps",
+      "gridPos": { "h": 6, "w": 18, "x": 6, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": { "drawStyle": "bars", "fillOpacity": 70, "showPoints": "never" },
+          "color": { "mode": "fixed", "fixedColor": "#0072B2" }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "single", "sort": "none" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, '1d'), avg(value_num) AS \"Steps /d\" FROM observation WHERE loinc_code = '41950-7' AND $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "heatmap",
+      "title": "Steps by hour of day",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 6 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": { "defaults": { "unit": "none", "custom": { "hideFrom": { "tooltip": false, "viz": false, "legend": false } } }, "overrides": [] },
+      "options": {
+        "calculate": true,
+        "calculation": { "xBuckets": { "mode": "size", "value": "1h" } },
+        "color": { "scheme": "Cividis", "mode": "scheme", "steps": 64 },
+        "cellGap": 1,
+        "yAxis": { "unit": "none" },
+        "tooltip": { "show": true, "yHistogram": false }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, '1h'), sum(value_num) AS \"Steps\" FROM observation WHERE loinc_code = '55423-8' AND $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Acute:Chronic Workload Ratio (ACWR)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 15 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": { "drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 10, "showPoints": "auto" },
+          "color": { "mode": "fixed", "fixedColor": "#E69F00" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#009E73", "value": null },
+              { "color": "#E69F00", "value": 1.3 },
+              { "color": "#D55E00", "value": 1.5 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "single", "sort": "none" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, '1d'), avg(value_num) AS \"ACWR\" FROM observation WHERE loinc_code = 'GD-ACWR-EWMA-7-28' AND $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Training load (EWMA)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": { "drawStyle": "line", "lineInterpolation": "smooth", "fillOpacity": 12, "showPoints": "never" },
+          "color": { "mode": "fixed", "fixedColor": "#0072B2" }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "single", "sort": "none" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, '1d'), avg(value_num) AS \"Load\" FROM observation WHERE loinc_code = 'GD-TRAINING-LOAD-EWMA' AND $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    }
+  ]
+}

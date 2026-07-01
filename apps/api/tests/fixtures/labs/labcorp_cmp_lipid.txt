@@ -1,0 +1,27 @@
+Laboratory Corporation of America Holdings
+Patient Report
+
+TEST                         RESULT    FLAG   UNITS     REFERENCE INTERVAL   LAB
+Glucose                      105       H      mg/dL     65-99                01
+BUN                          14               mg/dL     6-20                 01
+Creatinine                   0.95             mg/dL     0.76-1.27            01
+eGFR                         98               mL/min    >59                  01
+Sodium                       140              mmol/L    134-144              01
+Potassium                    4.2              mmol/L    3.5-5.2              01
+Chloride                     102              mmol/L    96-106               01
+Carbon Dioxide, Total        25               mmol/L    20-29                01
+Calcium                      9.4              mg/dL     8.7-10.2             01
+Total Protein                7.1              g/dL      6.0-8.5              01
+Albumin                      4.5              g/dL      3.5-5.5              01
+AST (SGOT)                   22               U/L       0-40                 01
+ALT (SGPT)                   30               U/L       0-44                 01
+
+LIPID PANEL
+Cholesterol, Total           215       H      mg/dL     100-199              01
+Triglycerides                150              mg/dL     0-149                01
+HDL Cholesterol              55               mg/dL     >39                  01
+LDL Cholesterol Calc         130       H      mg/dL     0-99                 01
+
+Specimen Collected: 06/15/2026
+Report Date: 06/16/2026
+LabCorp

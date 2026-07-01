@@ -1,0 +1,140 @@
+{
+  "id": null,
+  "uid": "garmin-sleep",
+  "title": "GarminDash — Sleep",
+  "tags": ["garmin", "sleep"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "15m",
+  "time": { "from": "now-14d", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "bucket",
+        "label": "Bucket",
+        "type": "interval",
+        "auto": true,
+        "auto_count": 200,
+        "auto_min": "1m",
+        "query": "1m,5m,15m,1h,6h,1d",
+        "current": { "text": "auto", "value": "$__auto_interval_bucket" },
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "name": "Lab draws",
+        "enable": true,
+        "iconColor": "rgba(0, 114, 178, 1)",
+        "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+        "target": {
+          "format": "table",
+          "rawSql": "SELECT effective_time AS time, concat(test_name, ' draw') AS text, concat_ws(',', 'lab', loinc_code) AS tags FROM lab_draws WHERE $__timeFilter(effective_time) ORDER BY effective_time"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "state-timeline",
+      "title": "Sleep stages",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "lineWidth": 0, "fillOpacity": 90 },
+          "color": { "mode": "palette-classic" },
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "Awake", "color": "#E69F00", "index": 0 } } },
+            { "type": "value", "options": { "1": { "text": "Light", "color": "#56B4E9", "index": 1 } } },
+            { "type": "value", "options": { "2": { "text": "Deep", "color": "#0072B2", "index": 2 } } },
+            { "type": "value", "options": { "3": { "text": "REM", "color": "#CC79A7", "index": 3 } } }
+          ]
+        },
+        "overrides": []
+      },
+      "options": { "mergeValues": true, "showValue": "never", "alignValue": "left", "rowHeight": 0.9, "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "single", "sort": "none" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, $bucket), max(value_num) AS \"Stage\" FROM sampled_stage WHERE $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Sleep stage durations (per night)",
+      "gridPos": { "h": 9, "w": 16, "x": 0, "y": 9 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": { "drawStyle": "bars", "fillOpacity": 70, "stacking": { "mode": "normal", "group": "A" }, "showPoints": "never" }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Deep s" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#0072B2" } }] },
+          { "matcher": { "id": "byName", "options": "Light s" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#56B4E9" } }] },
+          { "matcher": { "id": "byName", "options": "REM s" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#CC79A7" } }] }
+        ]
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, '1d'), avg(value_num) AS \"Deep s\" FROM observation WHERE loinc_code = '93831-6' AND $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        },
+        {
+          "refId": "B",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, '1d'), avg(value_num) AS \"Light s\" FROM observation WHERE loinc_code = '93830-8' AND $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        },
+        {
+          "refId": "C",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, '1d'), avg(value_num) AS \"REM s\" FROM observation WHERE loinc_code = '93829-0' AND $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Sleep score (latest)",
+      "gridPos": { "h": 9, "w": 8, "x": 16, "y": 9 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#D55E00", "value": null },
+              { "color": "#E69F00", "value": 60 },
+              { "color": "#009E73", "value": 80 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["last"], "fields": "", "values": false }, "colorMode": "background", "graphMode": "area", "textMode": "auto" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(effective_time, '1d'), avg(value_num) AS \"Sleep score\" FROM observation WHERE loinc_code = 'GD-SLEEPSCORE' AND $__timeFilter(effective_time) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    }
+  ]
+}

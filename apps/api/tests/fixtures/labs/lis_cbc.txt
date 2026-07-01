@@ -1,0 +1,13 @@
+Regional Medical Center Laboratory
+Epic Beaker LIS
+
+COMPONENT              VALUE      FLAG    REF RANGE          UNITS      STATUS
+WBC                    7.5                4.0-11.0           10*3/uL    Final
+RBC                    4.9                4.20-5.80          10*6/uL    Final
+Hemoglobin             15.1               13.5-17.5          g/dL       Final
+Hematocrit             44.0               40.0-52.0          %          Final
+Platelets              240                150-400            10*3/uL    Final
+Neutrophils            3.8        L       4.0-7.0            10*3/uL    Final
+
+Collected: 06/25/2026 08:15   Status: Final
+Cerner PowerChart

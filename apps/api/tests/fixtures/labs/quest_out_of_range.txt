@@ -1,0 +1,15 @@
+Quest Diagnostics
+questdiagnostics.com
+
+TEST NAME              IN RANGE     OUT OF RANGE    REFERENCE RANGE    UNITS    LAB
+Glucose                                125         65-99              mg/dL    ABC
+Hemoglobin A1c                         6.2         <5.7               %        ABC
+TSH                    1.80                         0.40-4.50          mIU/L    ABC
+Cholesterol, Total                     240         <200               mg/dL    ABC
+HDL Cholesterol        58                           >40                mg/dL    ABC
+Triglycerides          120                          <150               mg/dL    ABC
+Ferritin               95                           30-400             ng/mL    ABC
+
+Collected: 06/20/2026
+Reported: 06/21/2026
+Quest Diagnostics

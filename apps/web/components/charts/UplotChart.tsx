@@ -175,9 +175,9 @@ export function UplotChart({
                   const cursorX = e.clientX - rect.left;
                   const xVal = u.posToVal(cursorX, "x");
                   const xScale = u.scales.x;
-                  const min = xScale.min ?? u.data[0]![0]!;
+                  const min = xScale?.min ?? u.data[0]![0]!;
                   const max =
-                    xScale.max ?? u.data[0]![u.data[0]!.length - 1]!;
+                    xScale?.max ?? u.data[0]![u.data[0]!.length - 1]!;
                   const factor = e.deltaY < 0 ? 0.85 : 1.176;
                   const newMin = xVal - (xVal - min) * factor;
                   const newMax = xVal + (max - xVal) * factor;
@@ -191,9 +191,9 @@ export function UplotChart({
                 panning = true;
                 startX = e.clientX;
                 const xScale = u.scales.x;
-                startMin = xScale.min ?? u.data[0]![0]!;
+                startMin = xScale?.min ?? u.data[0]![0]!;
                 startMax =
-                  xScale.max ?? u.data[0]![u.data[0]!.length - 1]!;
+                  xScale?.max ?? u.data[0]![u.data[0]!.length - 1]!;
               });
               window.addEventListener("mousemove", (e: MouseEvent) => {
                 if (!panning) return;
@@ -211,8 +211,8 @@ export function UplotChart({
               over.addEventListener("dblclick", () => {
                 const xs = u.data[0]!;
                 u.setScale("x", {
-                  min: xs[0],
-                  max: xs[xs.length - 1],
+                  min: xs[0]!,
+                  max: xs[xs.length - 1]!,
                 });
               });
             },

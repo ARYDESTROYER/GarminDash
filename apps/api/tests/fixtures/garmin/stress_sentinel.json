@@ -1,0 +1,10 @@
+{
+  "userProfilePK": 12345678,
+  "calendarDate": "2026-07-02",
+  "maxStressLevel": -1,
+  "avgStressLevel": -1,
+  "stressValuesArray": [
+    [1719896400000, -1],
+    [1719896580000, -2]
+  ]
+}

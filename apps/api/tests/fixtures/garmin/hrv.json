@@ -1,0 +1,16 @@
+{
+  "userProfilePk": 12345678,
+  "hrvSummary": {
+    "calendarDate": "2026-07-01",
+    "weeklyAvg": 48,
+    "lastNightAvg": 52,
+    "lastNight5MinHigh": 74,
+    "status": "BALANCED",
+    "feedbackPhrase": "HRV_BALANCED_1",
+    "baseline": { "lowUpper": 40, "balancedLow": 42, "balancedUpper": 58, "markerValue": 0.51 }
+  },
+  "hrvReadings": [
+    { "hrvValue": 50, "readingTimeGMT": "2026-07-01T05:00:00.0", "readingTimeLocal": "2026-07-01T00:00:00.0" },
+    { "hrvValue": 54, "readingTimeGMT": "2026-07-01T05:05:00.0", "readingTimeLocal": "2026-07-01T00:05:00.0" }
+  ]
+}

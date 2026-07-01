@@ -1,0 +1,22 @@
+[
+  {
+    "date": "2026-06-30",
+    "charged": 62,
+    "drained": 70,
+    "bodyBatteryMostRecentValue": 41,
+    "bodyBatteryValuesArray": [
+      [1719705600000, "MEASURED", 55],
+      [1719709200000, "MEASURED", 48],
+      [1719712800000, "MEASURED", 41]
+    ]
+  },
+  {
+    "date": "2026-07-01",
+    "charged": 71,
+    "drained": 55,
+    "bodyBatteryValuesArray": [
+      [1719792000000, "MEASURED", 30],
+      [1719795600000, "MEASURED", 66]
+    ]
+  }
+]

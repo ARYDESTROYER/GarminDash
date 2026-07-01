@@ -1,0 +1,8 @@
+{
+  "userProfilePK": 12345678,
+  "calendarDate": "2026-07-01",
+  "averageSpO2": 96,
+  "lowestSpO2": 91,
+  "latestSpO2": 97,
+  "spO2HourlyAverages": [[1719810000000, 96], [1719813600000, 95]]
+}

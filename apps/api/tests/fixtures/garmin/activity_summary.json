@@ -1,0 +1,17 @@
+[
+  {
+    "activityId": 18500000123,
+    "activityName": "Morning Run",
+    "startTimeLocal": "2026-07-01 06:30:00",
+    "startTimeGMT": "2026-07-01 11:30:00",
+    "activityType": { "typeId": 1, "typeKey": "running" },
+    "distance": 8123.4,
+    "duration": 2711.0,
+    "elapsedDuration": 2760.0,
+    "averageHR": 152,
+    "maxHR": 178,
+    "averageSpeed": 2.996,
+    "calories": 612,
+    "steps": 8021
+  }
+]

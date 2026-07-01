@@ -1,0 +1,15 @@
+{
+  "userProfilePK": 12345678,
+  "calendarDate": "2026-07-01",
+  "startTimestampGMT": "2026-07-01T05:00:00.0",
+  "endTimestampGMT": "2026-07-02T05:00:00.0",
+  "maxStressLevel": 88,
+  "avgStressLevel": 34,
+  "stressChartValueOffset": 1,
+  "stressValuesArray": [
+    [1719810000000, 30],
+    [1719810180000, -1],
+    [1719810360000, -2],
+    [1719810540000, 41]
+  ]
+}

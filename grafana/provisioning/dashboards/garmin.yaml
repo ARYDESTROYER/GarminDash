@@ -1,0 +1,18 @@
+# Grafana dashboard provider — file-based, git is the source of truth.
+#
+# `allowUiUpdates: false` blocks in-UI edits (export from a throwaway instance
+# and commit instead). `foldersFromFilesStructure: true` mirrors the on-disk
+# folder layout under /var/lib/grafana/dashboards into Grafana folders.
+# `updateIntervalSeconds: 10` picks up committed JSON changes without a restart.
+apiVersion: 1
+
+providers:
+  - name: GarminDash
+    orgId: 1
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: true

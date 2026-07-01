@@ -1,0 +1,20 @@
+{
+  "userProfileId": 12345678,
+  "calendarDate": "2026-07-01",
+  "totalKilocalories": 2480,
+  "activeKilocalories": 720,
+  "bmrKilocalories": 1760,
+  "totalSteps": 12045,
+  "totalDistanceMeters": 9102,
+  "floorsAscended": 14,
+  "moderateIntensityMinutes": 35,
+  "vigorousIntensityMinutes": 20,
+  "restingHeartRate": 51,
+  "minHeartRate": 47,
+  "maxHeartRate": 168,
+  "averageStressLevel": 34,
+  "maxStressLevel": 88,
+  "bodyBatteryMostRecentValue": 66,
+  "bodyBatteryHighestValue": 92,
+  "bodyBatteryLowestValue": 18
+}

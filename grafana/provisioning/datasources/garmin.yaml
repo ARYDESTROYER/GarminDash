@@ -1,0 +1,33 @@
+# Grafana datasource provisioning — GarminDash TimescaleDB.
+#
+# Uses the built-in core PostgreSQL datasource (plugin id
+# `grafana-postgresql-datasource`). `jsonData.timescaledb: true` is what makes
+# the `$__timeGroupAlias` macro emit native `time_bucket()` instead of the
+# slower epoch-floor SQL. Every dashboard references this datasource by the
+# fixed uid `garmin-timescaledb`, so panels never break with "datasource not
+# found". The password is injected from ${GRAFANA_DB_PASSWORD} (SOPS-managed,
+# see secrets/README.md) — never committed in plaintext.
+apiVersion: 1
+
+datasources:
+  - name: GarminDash TimescaleDB
+    uid: garmin-timescaledb
+    type: grafana-postgresql-datasource
+    access: proxy
+    # Service DNS name on the internal `data` network; Postgres has no
+    # published port (§3.2). Override via env if the compose service is renamed.
+    url: ${GRAFANA_DB_HOST:-timescaledb}:5432
+    user: ${GRAFANA_DB_USER:-grafana_ro}
+    # Default database; the migration provisions a read-only `grafana_ro` role.
+    database: ${GRAFANA_DB_NAME:-garmindash}
+    isDefault: true
+    editable: false
+    jsonData:
+      sslmode: disable
+      timescaledb: true
+      postgresVersion: 1600
+      maxOpenConns: 10
+      maxIdleConns: 10
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: ${GRAFANA_DB_PASSWORD}

@@ -1,0 +1,25 @@
+{
+  "dailySleepDTO": {
+    "id": 1719800000000,
+    "userProfilePK": 12345678,
+    "calendarDate": "2026-07-01",
+    "sleepTimeSeconds": 27000,
+    "napTimeSeconds": 0,
+    "sleepStartTimestampGMT": 1719796800000,
+    "sleepEndTimestampGMT": 1719823800000,
+    "sleepStartTimestampLocal": 1719775200000,
+    "sleepEndTimestampLocal": 1719802200000,
+    "deepSleepSeconds": 5400,
+    "lightSleepSeconds": 16200,
+    "remSleepSeconds": 4500,
+    "awakeSleepSeconds": 900,
+    "sleepScores": {
+      "overall": { "value": 82, "qualifierKey": "GOOD" }
+    },
+    "overallSleepScore": { "value": 82, "qualifierKey": "GOOD" }
+  },
+  "sleepLevels": [
+    { "startGMT": 1719796800000, "endGMT": 1719798600000, "activityLevel": 0.0 },
+    { "startGMT": 1719798600000, "endGMT": 1719802200000, "activityLevel": 1.0 }
+  ]
+}

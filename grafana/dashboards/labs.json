@@ -1,0 +1,101 @@
+{
+  "id": null,
+  "uid": "garmin-labs",
+  "title": "GarminDash — Labs",
+  "tags": ["garmin", "labs"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "",
+  "time": { "from": "now-2y", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "analyte",
+        "label": "Analyte",
+        "type": "custom",
+        "current": { "text": "HbA1c", "value": "4548-4" },
+        "query": "4548-4 : HbA1c, 2345-7 : Glucose, 2093-3 : Total cholesterol, 2085-9 : HDL, 13457-7 : LDL (calc), 2571-8 : Triglycerides, 2160-0 : Creatinine, 62238-1 : eGFR, 1742-6 : ALT, 3016-3 : TSH, 2276-4 : Ferritin, 718-7 : Hemoglobin",
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "name": "Lab draws",
+        "enable": true,
+        "iconColor": "rgba(0, 114, 178, 1)",
+        "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+        "target": {
+          "format": "table",
+          "rawSql": "SELECT effective_time AS time, concat(test_name, ' draw') AS text, concat_ws(',', 'lab', loinc_code) AS tags FROM lab_draws WHERE $__timeFilter(effective_time) ORDER BY effective_time"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Analyte trend — $analyte (verified only)",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": { "drawStyle": "line", "lineInterpolation": "linear", "fillOpacity": 8, "showPoints": "always", "pointSize": 6, "spanNulls": true },
+          "color": { "mode": "fixed", "fixedColor": "#0072B2" }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "single", "sort": "none" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT collected_at AS \"time\", value_num AS value FROM lab_results WHERE analyte_code = ${analyte:sqlstring} AND verification_status IN ('final','amended','corrected') AND $__timeFilter(collected_at) ORDER BY collected_at"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Recent lab results (verified)",
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 9 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "garmin-timescaledb" },
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "filterable": true } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "interpretation_flag" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "H": { "text": "High", "color": "#D55E00", "index": 0 } } },
+                  { "type": "value", "options": { "L": { "text": "Low", "color": "#0072B2", "index": 1 } } },
+                  { "type": "value", "options": { "N": { "text": "Normal", "color": "#009E73", "index": 2 } } }
+                ]
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-background", "mode": "gradient" } }
+            ]
+          }
+        ]
+      },
+      "options": { "showHeader": true, "cellHeight": "sm", "footer": { "show": false } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT collected_at AS \"time\", analyte_code, value_num, unit, reference_low, reference_high, interpretation_flag, verification_status, gd_confidence FROM lab_results WHERE verification_status IN ('final','amended','corrected') AND $__timeFilter(collected_at) ORDER BY collected_at DESC"
+        }
+      ]
+    }
+  ]
+}

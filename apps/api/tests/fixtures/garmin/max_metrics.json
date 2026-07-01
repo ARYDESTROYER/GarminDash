@@ -1,0 +1,14 @@
+[
+  {
+    "userId": 12345678,
+    "generic": {
+      "calendarDate": "2026-07-01",
+      "vo2MaxPreciseValue": 48.3,
+      "vo2MaxValue": 48.0,
+      "fitnessAge": 32,
+      "maxMetCategory": 0
+    },
+    "cycling": null,
+    "heatAltitudeAcclimation": null
+  }
+]

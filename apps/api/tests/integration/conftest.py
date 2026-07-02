@@ -20,15 +20,6 @@ import pytest_asyncio
 # Image pinned per ARCHITECTURE.md §2 tech-stack table.
 _IMAGE = "timescale/timescaledb-ha:pg17.10-ts2.28.1-oss"
 
-# The named unique index the observation upsert's column-inference ON CONFLICT
-# targets. In prod this is created by the Alembic migration; here we create it
-# directly on the ORM-generated table so the priority-guarded upsert has a
-# conflict arbiter. (series_offset uses the non-NULL sentinel 0 for daily rows.)
-_OBSERVATION_UNIQUE_DDL = (
-    "CREATE UNIQUE INDEX IF NOT EXISTS uq_observation_dedup "
-    "ON observation (effective_date, user_id, loinc_code, series_offset)"
-)
-
 
 @pytest.fixture(scope="session")
 def _pg_container():
@@ -83,9 +74,11 @@ async def _engine(async_db_url):
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS timescaledb"))
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         # Plain relational schema from the ORM (no hypertable partitioning needed
-        # for correctness tests of the repository logic).
+        # for correctness tests of the repository logic). Deliberately NO extra
+        # unique index on observation's natural tuple: production cannot have one
+        # (hypertable partition-key rule), and the upsert must enforce that
+        # invariant procedurally — the tests exercise those exact semantics.
         await conn.run_sync(Base.metadata.create_all)
-        await conn.execute(text(_OBSERVATION_UNIQUE_DDL))
 
     try:
         yield engine

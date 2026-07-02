@@ -20,6 +20,7 @@ import {
   interpretationStatus,
   isPreliminary,
   panelLabel,
+  rowPanel,
   VERIFICATION_META,
 } from "@/components/labs/lib";
 import { formatDate, formatValueUnit } from "@/lib/format";
@@ -75,7 +76,7 @@ export const labColumns: ColumnDef<LabResult>[] = [
                 />
               ) : null}
             </div>
-            <div className="font-mono text-[11px] text-muted-foreground">
+            <div className="text-micro font-mono text-muted-foreground">
               {r.analyte_code}
             </div>
           </div>
@@ -85,12 +86,13 @@ export const labColumns: ColumnDef<LabResult>[] = [
   },
   {
     id: "panel",
-    accessorKey: "panel",
+    // Prefer the API's panel; derive locally for old rows without one.
+    accessorFn: (row) => rowPanel(row),
     header: "Panel",
     filterFn: includesSome,
     cell: ({ row }) => (
       <span className="text-xs text-muted-foreground">
-        {panelLabel(row.original.panel)}
+        {panelLabel(rowPanel(row.original))}
       </span>
     ),
   },

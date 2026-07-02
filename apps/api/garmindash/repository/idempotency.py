@@ -13,7 +13,12 @@ Two idempotency mechanisms live here, mirroring ARCHITECTURE.md §5.3 and §7.4:
   without a database.
 * **Lab analyte** dedup is a content hash: SHA-256 over the
   `RFC 8785 <https://www.rfc-editor.org/rfc/rfc8785>`_ (JCS) canonical JSON of
-  the identifying tuple, stored as ``lab_results.ingest_key CHAR(64) UNIQUE``.
+  the identifying tuple, stored as ``lab_results.ingest_key CHAR(64)`` under
+  ``UNIQUE (ingest_key, collected_at)`` (the hypertable partition column must be
+  in the unique index; the upsert's ``ON CONFLICT`` uses the same arbiter).
+  :func:`lab_ingest_key` is the ONE canonical implementation of this key —
+  every other call site (``ingest.labs.pipeline.dedup_key``) must delegate to
+  it, never re-hash, so pipeline, repository, and mock store always agree.
 
 The canonicalizer here is a small, self-contained JCS implementation: keys sorted
 by UTF-16 code unit, no insignificant whitespace, and I-JSON number formatting
@@ -228,11 +233,14 @@ def lab_ingest_key(
 ) -> str:
     """Compute the SHA-256 ``ingest_key`` for a lab analyte (ARCHITECTURE §7.4).
 
-    The key is the SHA-256 over the JCS canonical JSON of the identifying tuple:
-    ``{patient_id, code_system, code, effective(date-truncated), value, unit,
-    specimen?, component_key?}``. Optional fields are included only when present so
-    keys stay stable across schema evolution. Enforced via
-    ``lab_results.ingest_key CHAR(64) UNIQUE + ON CONFLICT``.
+    THE canonical implementation — ``ingest.labs.pipeline.dedup_key`` delegates
+    here (qualitative results travel in the ``value`` slot as strings; JCS keeps
+    numbers and strings distinct). The key is the SHA-256 over the JCS canonical
+    JSON of the identifying tuple: ``{patient_id, code_system, code,
+    effective(date-truncated), value, unit, specimen?, component_key?}``.
+    Optional fields are included only when present so keys stay stable across
+    schema evolution. Enforced via ``UNIQUE (ingest_key, collected_at)`` +
+    ``ON CONFLICT (ingest_key, collected_at)`` in ``repository.labs``.
     """
     payload: dict[str, Any] = {
         "patient_id": str(patient_id),

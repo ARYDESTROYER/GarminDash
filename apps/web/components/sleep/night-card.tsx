@@ -67,7 +67,7 @@ export function NightCard({ night }: { night: SleepNight }) {
         <dl className="grid grid-cols-4 gap-2 text-center">
           {STAGES.map((s) => (
             <div key={s.key} className="space-y-0.5">
-              <dt className="flex items-center justify-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+              <dt className="flex items-center justify-center gap-1 text-micro-caps text-muted-foreground">
                 <span
                   aria-hidden
                   className="inline-block size-1.5 rounded-full"

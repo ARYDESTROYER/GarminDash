@@ -36,7 +36,7 @@ function StreamPanel({ loinc, label, unit, color }: StreamPanelProps) {
         <span className="text-xs font-medium text-muted-foreground">
           {label}
         </span>
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground/70">
+        <span className="text-micro-caps text-muted-foreground/70">
           {unit}
         </span>
       </div>
@@ -80,7 +80,7 @@ export function DailyStreams() {
         unit="score"
         color={SERIES_COLORS[3]}
       />
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-micro text-muted-foreground">
         Scroll to zoom, shift-drag to pan, double-click to reset. Cursors are
         synced across panels.
       </p>

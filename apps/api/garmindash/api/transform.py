@@ -62,25 +62,36 @@ def timeseries_points(rows: list[tuple[Any, float | None]], loinc: str) -> dict[
 
 
 def labs_response(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Repository ``lab_results`` rows -> ``{results: [...]}`` per BUILD_CONTRACT."""
+    """Repository ``lab_results`` rows -> ``{results: [...]}`` per BUILD_CONTRACT.
+
+    Row contract (every key always present): ``id`` is the repo row id as a
+    stable string (verify targets it); ``panel`` is the clinical panel slug the
+    repo stores in the ``specimen`` column; ``value_text`` / ``ref_text`` carry
+    the qualitative value and verbatim reference text (string|null).
+    """
     results: list[dict[str, Any]] = []
     for r in rows:
         code = r.get("analyte_code")
         value = r.get("value_num")
         if value is None:
             value = r.get("value_text")
+        row_id = r.get("id")
         results.append(
             {
+                "id": None if row_id is None else str(row_id),
                 "analyte_code": code,
                 "display": display_for(code),
                 "value": value,
+                "value_text": r.get("value_text"),
                 "unit": r.get("unit"),
                 "ref_low": r.get("reference_low"),
                 "ref_high": r.get("reference_high"),
+                "ref_text": r.get("reference_text"),
                 "interpretation": r.get("interpretation_flag"),
                 "collected_at": _iso(r.get("collected_at")),
                 "verification_status": r.get("verification_status"),
                 "confidence": r.get("gd_confidence"),
+                "panel": r.get("specimen"),
             }
         )
     return {"results": results}

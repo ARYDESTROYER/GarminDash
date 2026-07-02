@@ -1,10 +1,17 @@
 """Model registry — alias -> :class:`ModelSpec` (ARCHITECTURE.md §8.2, design/llm.md).
 
-PURE, import-clean module. The registry maps a stable internal *alias* to the
+PURE, import-clean module (``garmindash.config`` is imported lazily inside
+:func:`get_model` only). The registry maps a stable internal *alias* to the
 concrete provider model string, api_base, key env var, and capability/egress
 flags. The default alias resolves to a **local, non-egress** Ollama model
 (``ollama_chat/qwen3:32b``); cloud entries (Anthropic, OpenAI) are opt-in and are
 flagged ``is_egress=True``.
+
+:data:`MODEL_REGISTRY` holds the *static defaults*; :func:`get_model` overlays
+runtime :class:`~garmindash.config.Settings` on top (``ollama_host``,
+``llm_local_model``, ``anthropic_model``, ``anthropic_model_high``,
+``openai_model``) so env/.env config actually flows through — nothing
+host-specific is baked in. Capability/egress flags are NEVER settings-driven.
 
 Model IDs are pinned as constants with NO date suffixes — Anthropic aliases 404
 when a date suffix is sent (design/llm.md). ``is_egress`` is derived from the
@@ -14,6 +21,10 @@ provider, never from the base URL.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from garmindash.config import Settings
 
 # --- Provider model-string prefixes (LiteLLM routing) --------------------------
 # LiteLLM selects the provider from the model-string prefix. Never use bare
@@ -148,23 +159,60 @@ class UnknownModelError(KeyError):
     """Raised when an alias is not present in :data:`MODEL_REGISTRY`."""
 
 
-def get_model(alias: str) -> ModelSpec:
-    """Resolve an alias to its :class:`ModelSpec`.
+def _ensure_prefix(model_id: str, prefix: str) -> str:
+    """Prefix a bare provider model id for LiteLLM routing (idempotent)."""
+    return model_id if "/" in model_id else f"{prefix}{model_id}"
+
+
+def resolve_from_settings(spec: ModelSpec, settings: Settings) -> ModelSpec:
+    """Overlay runtime :class:`Settings` onto a static :class:`ModelSpec` (PURE).
+
+    * Every local (Ollama) entry gets ``api_base = settings.ollama_host``.
+    * ``local-qwen`` (the default alias) resolves ``settings.llm_local_model``
+      (bare ids like ``qwen3:14b`` are auto-prefixed with ``ollama_chat/``).
+    * ``anthropic-haiku`` / ``anthropic-opus`` resolve ``settings.anthropic_model``
+      / ``settings.anthropic_model_high``; ``openai-mini`` resolves
+      ``settings.openai_model``.
+
+    Capability + egress flags are never overridden — they are policy, not config.
+    """
+    if spec.is_local:
+        if spec.alias == DEFAULT_ALIAS:
+            spec = replace(spec, model=_ensure_prefix(settings.llm_local_model, _OLLAMA_PREFIX))
+        return spec.with_api_base(settings.ollama_host)
+    model_by_alias = {
+        "anthropic-haiku": f"{_ANTHROPIC_PREFIX}{settings.anthropic_model}",
+        "anthropic-opus": f"{_ANTHROPIC_PREFIX}{settings.anthropic_model_high}",
+        "openai-mini": f"{_OPENAI_PREFIX}{settings.openai_model}",
+    }
+    model = model_by_alias.get(spec.alias)
+    return replace(spec, model=model) if model else spec
+
+
+def get_model(alias: str, *, settings: Settings | None = None) -> ModelSpec:
+    """Resolve an alias to its :class:`ModelSpec`, with settings overlaid.
 
     Args:
         alias: A key of :data:`MODEL_REGISTRY`.
+        settings: Explicit :class:`Settings` (tests); defaults to the cached
+            process-wide instance.
 
     Returns:
-        The matching :class:`ModelSpec`.
+        The matching :class:`ModelSpec` after :func:`resolve_from_settings`.
 
     Raises:
         UnknownModelError: If ``alias`` is not registered.
     """
     try:
-        return MODEL_REGISTRY[alias]
-    except KeyError as exc:  # pragma: no cover - trivial
+        spec = MODEL_REGISTRY[alias]
+    except KeyError as exc:
         known = ", ".join(sorted(MODEL_REGISTRY))
         raise UnknownModelError(f"unknown model alias {alias!r}; known: {known}") from exc
+    if settings is None:
+        from garmindash.config import get_settings  # lazy: keep module import-clean
+
+        settings = get_settings()
+    return resolve_from_settings(spec, settings)
 
 
 def get_default_alias() -> str:
@@ -192,4 +240,5 @@ __all__ = [
     "get_default_alias",
     "list_aliases",
     "egress_aliases",
+    "resolve_from_settings",
 ]

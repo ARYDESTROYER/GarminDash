@@ -23,6 +23,7 @@ import {
   rechartsTheme,
   SERIES_COLORS,
 } from "@/components/charts/theme";
+import { useChartTheme } from "@/components/charts/use-chart-theme";
 import { formatDate } from "@/lib/format";
 
 export interface ScatterDatum {
@@ -93,7 +94,7 @@ export function ScatterCorrelationChart({
   yUnit,
   line,
 }: ScatterCorrelationChartProps) {
-  const theme = rechartsTheme();
+  const theme = useChartTheme(); // re-reads CSS vars on theme change
   return (
     <div className="h-[340px] w-full">
       <ResponsiveContainer width="100%" height="100%">

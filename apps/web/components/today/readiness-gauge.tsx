@@ -74,7 +74,7 @@ export function ReadinessGauge({ readiness }: { readiness: Readiness }) {
               <span className="text-3xl font-bold leading-none tabular-nums">
                 {Math.round(score)}
               </span>
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              <span className="text-micro-caps text-muted-foreground">
                 / 100
               </span>
             </div>

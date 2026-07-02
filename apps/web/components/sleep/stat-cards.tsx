@@ -44,7 +44,7 @@ function Stat({
             {value}
           </div>
           {hint ? (
-            <div className="truncate text-[11px] text-muted-foreground">
+            <div className="truncate text-micro text-muted-foreground">
               {hint}
             </div>
           ) : null}

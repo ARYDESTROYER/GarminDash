@@ -7,22 +7,23 @@ import { StepChip } from "@/components/chat/step-chip";
 import type { ChatTurn } from "@/components/chat/types";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { modelLabel } from "@/components/chat/model-picker";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { ModelAlias } from "@/lib/types";
+import type { ModelInfo } from "@/lib/types";
 
-function ModelTag({ alias, models }: { alias?: string; models: ModelAlias[] }) {
+function ModelTag({ alias, models }: { alias?: string; models: ModelInfo[] }) {
   if (!alias) return null;
   const model = models.find((m) => m.alias === alias);
   if (!model) return null;
   return (
-    <Badge variant="outline" className="gap-1 text-[10px]">
-      {model.is_local ? (
+    <Badge variant="outline" className="text-micro gap-1">
+      {model.local ? (
         <HardDrive aria-hidden className="text-status-normal" />
       ) : (
         <Cloud aria-hidden className="text-status-warning" />
       )}
-      {model.label}
+      {modelLabel(model)}
     </Badge>
   );
 }
@@ -32,7 +33,7 @@ function MessageRow({
   models,
 }: {
   turn: ChatTurn;
-  models: ModelAlias[];
+  models: ModelInfo[];
 }) {
   const isUser = turn.role === "user";
 
@@ -132,7 +133,7 @@ export function MessageList({
   models,
 }: {
   turns: ChatTurn[];
-  models: ModelAlias[];
+  models: ModelInfo[];
 }) {
   return (
     <div className="space-y-6">

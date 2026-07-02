@@ -16,9 +16,18 @@
 # this is a drill/verification, not an in-place clobber. Point it at the live DB
 # only in a real disaster recovery, with the app stopped.
 #
-# Required environment (SOPS-injected, see secrets/README.md):
-#   RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE (or RESTIC_PASSWORD)
+# HOW TO RUN (shipped path): inside the compose `backup` sidecar (image has
+# restic + psql; env pre-wired, script mounted at /scripts):
+#
+#   docker compose --profile backup run --rm backup /scripts/restore.sh
+#   docker compose --profile backup run --rm -e SNAPSHOT_ID=<id> \
+#     backup /scripts/restore.sh
+#
+# Required environment (compose provides all of these on the backup service):
+#   RESTIC_REPOSITORY        e.g. /repo (compose)
+#   RESTIC_PASSWORD          (or RESTIC_PASSWORD_FILE outside compose)
 #   POSTGRES_USER            superuser to run restore as (default: garmindash)
+#   PGPASSWORD               password for that role (psql reads it)
 # Optional:
 #   PGHOST / PGPORT          default timescaledb / 5432
 #   SNAPSHOT_ID              restic snapshot to restore (default: latest)

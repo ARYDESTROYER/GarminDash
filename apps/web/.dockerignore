@@ -1,0 +1,20 @@
+# Build context = apps/web. node_modules is restored by pnpm inside the build
+# (never copied from the host); test artifacts and env files stay out.
+node_modules/
+.next/
+out/
+.turbo/
+dist/
+build/
+*.tsbuildinfo
+.eslintcache
+coverage/
+playwright-report/
+test-results/
+blob-report/
+e2e/
+.env*
+!.env.example
+Dockerfile
+.dockerignore
+.DS_Store

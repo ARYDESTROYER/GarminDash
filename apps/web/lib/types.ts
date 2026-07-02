@@ -75,7 +75,8 @@ export interface LabResult {
   id: string;
   analyte_code: string; // LOINC
   display: string;
-  panel: string; // e.g. "lipid" | "cbc" | "cmp"
+  /** Clinical panel slug ("lipid" | "cbc" | ...); null when uncategorized. */
+  panel: string | null;
   value: number | null;
   value_text: string | null;
   unit: string;
@@ -98,6 +99,61 @@ export interface LabVerifyRequest {
   status: "final" | "amended" | "entered-in-error";
   value?: number;
   unit?: string;
+}
+
+/** Report metadata block in the POST /api/labs/upload response. */
+export interface LabUploadReport {
+  filename: string;
+  pdf_hash: string;
+  lab_name: string | null;
+  vendor: string;
+  report_date: string | null; // ISO date
+  page_count: number;
+  pages_scanned: number;
+  parser: "deterministic" | "llm";
+  uploaded_at: string; // ISO 8601 UTC
+  note?: string;
+}
+
+/** Summary counts in the POST /api/labs/upload response. */
+export interface LabUploadSummary {
+  analytes_total: number;
+  coded: number;
+  uncoded: number;
+  needs_review: number;
+  auto_final: number;
+  panels: Record<string, number>;
+  unmatched_lines: string[];
+}
+
+/**
+ * One processed analyte row in the upload response. Uncoded rows (no LOINC
+ * match) have analyte_code/panel null and always need review.
+ */
+export interface LabUploadRow {
+  analyte_code: string | null;
+  display: string;
+  analyte_name: string;
+  value: number | string | null;
+  unit: string;
+  ref_low: number | null;
+  ref_high: number | null;
+  interpretation: Interpretation;
+  collected_at: string;
+  verification_status: VerificationStatus;
+  confidence: number;
+  panel: string | null;
+  needs_review: boolean;
+  review_reasons: string[];
+  ingest_key: string | null;
+  source: "upload";
+}
+
+/** POST /api/labs/upload (multipart) response. */
+export interface LabUploadResponse {
+  report: LabUploadReport;
+  summary: LabUploadSummary;
+  results: LabUploadRow[];
 }
 
 /** One provider consent toggle. GET/PUT /api/settings/consent. */
@@ -136,19 +192,31 @@ export interface ChatRequest {
   model: string; // alias
 }
 
-/** A selectable model alias in the in-conversation picker. */
-export interface ModelAlias {
+/**
+ * One registry entry from GET /api/chat/models. `local` models never leave the
+ * device; `requires_consent` models egress to a cloud provider and are gated
+ * behind the consent flow.
+ */
+export interface ModelInfo {
   alias: string;
-  label: string;
-  is_local: boolean;
-  is_egress: boolean;
+  provider: string;
+  model: string;
+  local: boolean;
+  requires_consent: boolean;
 }
 
-/** Sync state surfaced on the Today page / Settings. */
+/** GET /api/chat/models response: the registry plus the default alias. */
+export interface ModelsResponse {
+  models: ModelInfo[];
+  default: string;
+}
+
+/** Sync state surfaced on the Today page / Settings. GET /api/sync/status. */
 export interface SyncState {
   source: string;
   watermark_date: string; // YYYY-MM-DD
   last_sync_at: string; // ISO 8601 UTC
   last_sync_status: string;
   circuit_open: boolean;
+  backoff_until?: string | null; // ISO 8601 UTC while the circuit cools down
 }

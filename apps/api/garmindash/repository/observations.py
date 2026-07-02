@@ -1,19 +1,26 @@
 """Async DB access for the canonical ``observation`` fact table (ARCHITECTURE §4.2, §5.3).
 
 One **source-agnostic** upsert serves both the Garmin and lab pipelines. Dedup is
-anchored on the natural unique tuple ``(effective_date, user_id, loinc_code,
-series_offset)`` with a priority guard:
+anchored on the natural tuple ``(effective_date, user_id, loinc_code,
+series_offset)`` with a priority guard (higher/equal ``source_priority`` replaces,
+lower is dropped — manual entries are never clobbered by a device re-sync).
 
-.. code-block:: sql
+The upsert is a **two-step guarded UPDATE-then-INSERT**, not ``ON CONFLICT``:
+``observation`` is a Timescale hypertable partitioned on ``effective_time``, and
+Timescale requires every unique index to include the partition key — so a unique
+arbiter on exactly the 4-column natural tuple *cannot exist*, and column-inference
+``ON CONFLICT`` on it fails on the first insert. The natural-tuple invariant is
+therefore enforced procedurally here (single-writer, self-hosted app; the write
+path is this function only), not declaratively by the schema:
 
-    INSERT ... ON CONFLICT (effective_date, user_id, loinc_code, series_offset)
-    DO UPDATE SET value_num = EXCLUDED.value_num, ...
-    WHERE EXCLUDED.source_priority >= observation.source_priority;
+1. ``UPDATE ... WHERE <natural tuple> AND source_priority <= :new_priority``
+2. if no row updated: ``INSERT ... WHERE NOT EXISTS(<natural tuple>)``
 
-Column-inference ``ON CONFLICT`` (not ``ON CONSTRAINT``) — TimescaleDB rejects the
-constraint form. Idempotency comes solely from the unique key + priority guard, so
-re-imports/replays are no-ops. The upsert layer only ever sees canonical
-LOINC+UCUM codes (normalization happens at the parser edge).
+A pre-existing higher-priority row makes step 1 a no-op and step 2's NOT EXISTS
+blocks the insert — the offered point is dropped, exactly matching the old
+``DO UPDATE ... WHERE`` guard semantics. Re-imports/replays are no-ops. The
+upsert layer only ever sees canonical LOINC+UCUM codes (normalization happens at
+the parser edge).
 
 Heavy SQLAlchemy async execution is imported locally inside functions so this
 module imports clean for the unit suite; the pure priority decision lives in
@@ -53,38 +60,53 @@ AGG_FUNCS: dict[str, str] = {
     "raw": "raw",
 }
 
-# The source-agnostic priority-guarded upsert. Column-inference ON CONFLICT.
-_UPSERT_SQL = """
+# Step 1: priority-guarded UPDATE on the natural tuple. Updating effective_time
+# (the partition column) is legal on Timescale — the row migrates chunks.
+_UPDATE_SQL = """
+UPDATE observation SET
+    effective_time  = :effective_time,
+    tz_offset_min   = :tz_offset_min,
+    metric_id       = :metric_id,
+    group_id        = :group_id,
+    source          = :source,
+    source_priority = :source_priority,
+    value_num       = :value_num,
+    value_text      = :value_text,
+    value_code      = :value_code,
+    value_bool      = :value_bool,
+    unit            = :unit,
+    method          = :method,
+    context         = :context,
+    raw_ingestion_id = :raw_ingestion_id,
+    source_ref      = :source_ref,
+    ingested_at     = now()
+WHERE effective_date = :effective_date
+  AND user_id = :user_id
+  AND loinc_code = :loinc_code
+  AND series_offset = :series_offset
+  AND source_priority <= :source_priority
+"""
+
+# Step 2: INSERT only when no row holds the natural tuple (any priority).
+_INSERT_SQL = """
 INSERT INTO observation (
     effective_time, effective_date, tz_offset_min, user_id, metric_id,
     loinc_code, series_offset, group_id, source, source_priority,
     value_num, value_text, value_code, value_bool, unit, method, context,
     raw_ingestion_id, source_ref
-) VALUES (
+)
+SELECT
     :effective_time, :effective_date, :tz_offset_min, :user_id, :metric_id,
     :loinc_code, :series_offset, :group_id, :source, :source_priority,
     :value_num, :value_text, :value_code, :value_bool, :unit, :method, :context,
     :raw_ingestion_id, :source_ref
+WHERE NOT EXISTS (
+    SELECT 1 FROM observation
+    WHERE effective_date = :effective_date
+      AND user_id = :user_id
+      AND loinc_code = :loinc_code
+      AND series_offset = :series_offset
 )
-ON CONFLICT (effective_date, user_id, loinc_code, series_offset)
-DO UPDATE SET
-    effective_time  = EXCLUDED.effective_time,
-    tz_offset_min   = EXCLUDED.tz_offset_min,
-    metric_id       = EXCLUDED.metric_id,
-    group_id        = EXCLUDED.group_id,
-    source          = EXCLUDED.source,
-    source_priority = EXCLUDED.source_priority,
-    value_num       = EXCLUDED.value_num,
-    value_text      = EXCLUDED.value_text,
-    value_code      = EXCLUDED.value_code,
-    value_bool      = EXCLUDED.value_bool,
-    unit            = EXCLUDED.unit,
-    method          = EXCLUDED.method,
-    context         = EXCLUDED.context,
-    raw_ingestion_id = EXCLUDED.raw_ingestion_id,
-    source_ref      = EXCLUDED.source_ref,
-    ingested_at     = now()
-WHERE EXCLUDED.source_priority >= observation.source_priority
 """
 
 
@@ -154,7 +176,8 @@ async def upsert_points(
 
     metric_ids = metric_ids or {}
     written = 0
-    stmt = _text(_UPSERT_SQL)
+    update_stmt = _text(_UPDATE_SQL)
+    insert_stmt = _text(_INSERT_SQL)
     for point in points:
         params = _point_params(
             point,
@@ -168,7 +191,11 @@ async def upsert_points(
             context=context,
             source_ref=source_ref,
         )
-        result = await session.execute(stmt, params)
+        result = await session.execute(update_stmt, params)
+        if (result.rowcount or 0) > 0:
+            written += 1
+            continue
+        result = await session.execute(insert_stmt, params)
         written += result.rowcount or 0
     log.info(
         "observation.upsert",

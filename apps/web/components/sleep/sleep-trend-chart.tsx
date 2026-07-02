@@ -22,6 +22,7 @@ import {
 } from "recharts";
 
 import { SLEEP_COLORS, rechartsTheme, AXIS_TICK_STYLE } from "@/components/charts/theme";
+import { useChartTheme } from "@/components/charts/use-chart-theme";
 import { formatDate } from "@/lib/format";
 
 import type { SleepNight } from "./use-sleep";
@@ -91,7 +92,7 @@ function ChartTooltip({
 }
 
 export function SleepTrendChart({ nights }: { nights: SleepNight[] }) {
-  const theme = React.useMemo(() => rechartsTheme(), []);
+  const theme = useChartTheme(); // re-reads CSS vars on theme change
   const data: Row[] = React.useMemo(
     () =>
       nights.map((n) => ({

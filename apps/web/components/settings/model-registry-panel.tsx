@@ -10,6 +10,7 @@ import { useModels } from "@/lib/queries";
 
 export function ModelRegistryPanel() {
   const { data, isPending, isError, refetch } = useModels();
+  const models = data?.models ?? [];
 
   return (
     <SectionCard
@@ -34,17 +35,17 @@ export function ModelRegistryPanel() {
             <Skeleton key={i} className="h-11 w-full" />
           ))}
         </div>
-      ) : data.length === 0 ? (
+      ) : models.length === 0 ? (
         <PanelEmpty>No models registered.</PanelEmpty>
       ) : (
         <ul className="space-y-2">
-          {data.map((m) => (
+          {models.map((m) => (
             <li
               key={m.alias}
               className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                {m.is_local ? (
+                {m.local ? (
                   <Cpu
                     aria-hidden
                     className="size-4 shrink-0 text-status-normal"
@@ -56,13 +57,14 @@ export function ModelRegistryPanel() {
                   />
                 )}
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{m.label}</p>
+                  <p className="truncate text-sm font-medium">{m.model}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">
-                    {m.alias}
+                    {m.alias} · {m.provider}
+                    {m.alias === data.default ? " · default" : ""}
                   </p>
                 </div>
               </div>
-              {m.is_egress ? (
+              {m.requires_consent ? (
                 <StatusBadge status="info" label="Egress" variant="soft" />
               ) : (
                 <StatusBadge status="normal" label="On-device" variant="soft" />

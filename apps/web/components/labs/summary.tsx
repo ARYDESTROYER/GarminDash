@@ -25,7 +25,7 @@ function Stat({
   hint?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3">
+    <div className="card-interactive flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3">
       <Icon aria-hidden className="size-5 text-muted-foreground" />
       <div className="min-w-0">
         <div className="text-xs text-muted-foreground">{label}</div>

@@ -178,6 +178,25 @@ def test_dispatch_for_known_suffixes() -> None:
     )
 
 
+def test_dispatch_for_hydration_suffixes() -> None:
+    assert (
+        gdpr_import.dispatch_for("DI-Connect-Wellness/2026_2026_123_hydration.json")
+        is gdpr_import.parse_hydration
+    )
+    assert (
+        gdpr_import.dispatch_for("DI-Connect-Wellness/2026_hydrationLogFile.json")
+        is gdpr_import.parse_hydration
+    )
+
+
+def test_parse_hydration_records() -> None:
+    body = json.dumps([{"calendarDate": "2026-07-01", "valueInML": 1200.0}]).encode()
+    points = gdpr_import.parse_json_file("x_hydration.json", body)
+    assert [p.metric_key for p in points] == ["garmin.hydration_intake"]
+    assert points[0].value_num == 1200.0
+    assert points[0].source == "gdpr_export"
+
+
 def test_dispatch_for_unknown_returns_none() -> None:
     assert gdpr_import.dispatch_for("DI-Connect-User/user_profile.json") is None
     assert gdpr_import.dispatch_for("random.json") is None
@@ -267,18 +286,55 @@ def test_endpoints_method_map_is_pure_and_complete() -> None:
         "hrv",
         "stress",
         "spo2",
-        "rhr",
+        "heart_rates",
+        "respiration",
+        "hydration",
+        "menstrual",
         "training_readiness",
+        "training_status",
         "max_metrics",
         "user_summary",
         "body_battery",
+        "body_composition",
         "daily_steps",
+        "endurance_score",
+        "hill_score",
         "activities_by_date",
         "download_activity",
     ):
         assert logical in METHOD_MAP
     assert METHOD_MAP["sleep"] == "get_sleep_data"
+    assert METHOD_MAP["body_composition"] == "get_body_composition"
     assert METHOD_MAP["download_activity"] == "download_activity"
+    # rhr (get_rhr_day) was removed deliberately: resting HR is already produced
+    # by user_summary + heart_rates, and every extra call/day raises 429 risk.
+    assert "rhr" not in METHOD_MAP
+
+
+def test_method_map_and_mappers_are_a_bijection() -> None:
+    """Every metric endpoint has a mapper under the same logical name and vice versa.
+
+    ``download_activity`` is the ONLY exempt endpoint (declared in
+    NON_METRIC_ENDPOINTS): it returns a FIT ZIP consumed by fit_parser, not JSON
+    metrics. Any other drift between METHOD_MAP and mappers.MATRIX fails here.
+    """
+    from garmindash.ingest.garmin import mappers
+    from garmindash.ingest.garmin.endpoints import (
+        METHOD_MAP,
+        NON_METRIC_ENDPOINTS,
+        RANGE_ENDPOINTS,
+    )
+
+    metric_endpoints = set(METHOD_MAP) - NON_METRIC_ENDPOINTS
+    mapper_keys = set(mappers.MATRIX)
+    missing_mappers = metric_endpoints - mapper_keys
+    orphan_mappers = mapper_keys - metric_endpoints
+    assert not missing_mappers, f"METHOD_MAP endpoints without a mapper: {sorted(missing_mappers)}"
+    assert not orphan_mappers, f"mappers with no METHOD_MAP endpoint: {sorted(orphan_mappers)}"
+    assert {"download_activity"} == NON_METRIC_ENDPOINTS
+    assert metric_endpoints >= RANGE_ENDPOINTS
+    for logical in metric_endpoints:
+        assert callable(mappers.MATRIX[logical])
 
 
 def test_endpoints_module_imports_without_garminconnect() -> None:

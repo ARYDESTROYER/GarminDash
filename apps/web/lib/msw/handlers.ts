@@ -13,9 +13,10 @@ import {
   buildConsent,
   buildEgress,
   buildLabs,
+  buildLabUpload,
   buildTimeseries,
   buildToday,
-  MODEL_ALIASES,
+  MODELS_RESPONSE,
   buildSyncState,
 } from "@/lib/mock/dataset";
 import type {
@@ -82,11 +83,15 @@ export const handlers: HttpHandler[] = [
     HttpResponse.json({ events: buildEgress() }),
   ),
 
-  ...route("get", "/api/sync/state", () =>
+  ...route("get", "/api/sync/status", () =>
     HttpResponse.json(buildSyncState()),
   ),
 
   ...route("get", "/api/chat/models", () =>
-    HttpResponse.json(MODEL_ALIASES),
+    HttpResponse.json(MODELS_RESPONSE),
+  ),
+
+  ...route("post", "/api/labs/upload", () =>
+    HttpResponse.json(buildLabUpload("report.pdf"), { status: 201 }),
   ),
 ];

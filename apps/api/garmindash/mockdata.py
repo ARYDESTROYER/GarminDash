@@ -20,6 +20,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from garmindash.coverage.matrix import MATRIX, MetricDefinition
 from garmindash.coverage.metric_key import MetricKey as K
+from garmindash.ingest.labs.panels import panel_for
 
 # Anchor for deterministic "today" in tests/dev when no explicit date is given.
 DEFAULT_AS_OF = date(2026, 7, 2)
@@ -216,7 +217,14 @@ _LAB_PANEL: tuple[tuple[K, float, float, float, str], ...] = (
 def lab_results(
     *, panel: str | None = None, status: str | None = None, as_of: date | None = None
 ) -> dict[str, object]:
-    """Lab analytes across two draw events, optionally filtered."""
+    """Lab analytes across two draw events, optionally filtered.
+
+    Row shape mirrors :func:`garmindash.api.transform.labs_response` exactly:
+    ``id`` is a deterministic stable string (``mock-<loinc>-<draw date>``, same
+    ``as_of`` -> same ids), ``panel`` is the REAL clinical panel slug from
+    :func:`~garmindash.ingest.labs.panels.panel_for` (never popped — the panel
+    filter and the frontend grouping both key on it).
+    """
     as_of = as_of or today()
     draws = [as_of - timedelta(days=7), as_of - timedelta(days=97)]
     results: list[dict[str, object]] = []
@@ -232,25 +240,26 @@ def lab_results(
             verification = "final" if confidence >= 0.95 else "preliminary"
             results.append(
                 {
+                    "id": f"mock-{defn.code}-{collected.isoformat()}",
                     "analyte_code": defn.code,
                     "display": defn.display,
                     "value": v,
+                    "value_text": None,
                     "unit": defn.ucum_code or "",
                     "ref_low": low,
                     "ref_high": high,
+                    "ref_text": None,
                     "interpretation": recomputed if draw_idx == 0 else interp,
                     "collected_at": collected_at,
                     "verification_status": verification,
                     "confidence": confidence,
-                    "panel": defn.category,
+                    "panel": panel_for(key.value),
                 }
             )
     if panel:
         results = [r for r in results if r.get("panel") == panel]
     if status:
         results = [r for r in results if r["verification_status"] == status]
-    for r in results:
-        r.pop("panel", None)
     return {"results": results}
 
 

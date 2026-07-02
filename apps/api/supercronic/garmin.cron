@@ -1,0 +1,12 @@
+# supercronic crontab for the sync-worker (docs/ARCHITECTURE.md §5.1).
+# Baked into the api image at /etc/supercronic/garmin.cron (see Dockerfile) —
+# it lives under apps/api/ because it must be inside the image build context.
+#
+# Container TZ is set via ${SYNC_TZ}; 04:00 is container-local, not UTC.
+# The sync is idempotent + backfill-aware, so a missed trigger self-heals.
+#
+# Fail-closed: the job honors ENABLE_SYNC and is a no-op unless it is exactly
+# "true". Requires a bootstrapped OAuth token store at TOKENSTORE_PATH
+# (default /data/garminconnect) — resume-only; NEVER credential-login on a
+# schedule (429 lockout risk, see docs/RUNBOOK.md §4).
+0 4 * * * if [ "${ENABLE_SYNC:-false}" = "true" ]; then python -c 'import os; from garmindash.ingest.garmin.sync import run_sync; run_sync(tokenstore=os.environ.get("TOKENSTORE_PATH", "/data/garminconnect"), user_id=1)'; else echo "garmin sync skipped: ENABLE_SYNC != true"; fi

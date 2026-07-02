@@ -38,7 +38,7 @@ export function KpiCard({ metric }: { metric: TodayMetric }) {
           : ArrowRight;
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="card-interactive overflow-hidden">
       <CardContent className="p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -59,7 +59,7 @@ export function KpiCard({ metric }: { metric: TodayMetric }) {
           </div>
           <span
             className={cn(
-              "inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
+              "inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-micro font-medium tabular-nums",
               deltaTone === "good" && "bg-status-normal/15 text-status-normal",
               deltaTone === "bad" && "bg-status-warning/15 text-status-warning",
               deltaTone === "muted" && "bg-muted text-muted-foreground",
@@ -78,13 +78,13 @@ export function KpiCard({ metric }: { metric: TodayMetric }) {
           ) : series.data && series.data.points.length > 0 ? (
             <Sparkline points={series.data.points} color={color} />
           ) : (
-            <div className="flex h-full items-center text-[11px] text-muted-foreground">
+            <div className="flex h-full items-center text-micro text-muted-foreground">
               No trend
             </div>
           )}
         </div>
 
-        <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+        <div className="mt-1 flex items-center justify-between text-micro text-muted-foreground">
           <span>{metric.is_official ? "Official" : "Derived"}</span>
           <span title={metric.as_of}>{formatRelative(metric.as_of)}</span>
         </div>

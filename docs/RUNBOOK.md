@@ -2,6 +2,7 @@
 
 Operate, back up, restore, re-authenticate, and prove coverage for the
 single-user, local-first GarminDash stack. Companion to
+[DEPLOYMENT.md](DEPLOYMENT.md) (install/bring-up walkthrough),
 [ARCHITECTURE.md](ARCHITECTURE.md) (§10 Grafana, §11 Security) and
 [secrets/README.md](../secrets/README.md).
 
@@ -12,25 +13,36 @@ called out inline). Timestamps are UTC everywhere.
 
 ## 0. Bring the stack up / down
 
-Secrets are decrypted at launch by SOPS and handed to Compose as `--env-file`;
-plaintext never lands on disk in the repo.
+First-time setup lives in [DEPLOYMENT.md](DEPLOYMENT.md) (env, build, first
+login). In production, secrets are decrypted at launch by SOPS and handed to
+Compose as `--env-file`; plaintext never lands on disk in the repo. In local
+dev a plain `.env` + `docker compose up -d` works too.
 
 ```sh
 # Up (decrypt secrets -> ephemeral env-file -> compose)
 sops exec-file --no-fifo --input-type dotenv --output-type dotenv \
   secrets/app.env.enc 'docker compose --env-file {} up -d'
 
+# Optional profiles: grafana (dashboards), backup (restic sidecar).
+# 'workers' is a placeholder profile — see the notes in docker-compose.yml.
+
 # Status / logs
 docker compose ps
-docker compose logs -f api sync-worker grafana
+docker compose logs -f api sync-worker
 
 # Down (keep data volumes)
 docker compose down
 ```
 
+Published ports (all loopback-only — remote access via SSH tunnel forwarding
+3000 **and** 8000): web `127.0.0.1:3000`, API `127.0.0.1:8000`, Grafana
+`127.0.0.1:3001` (profile).
+
 Health gates:
 
-- `GET http://127.0.0.1:8443/healthz` (liveness) and `/readyz` (DB reachable).
+- `GET http://127.0.0.1:8000/healthz` (liveness) and `/readyz` (DB reachable).
+- `http://127.0.0.1:3000` renders the dashboard (the frontend healthcheck
+  probes the same URL in-container).
 - Grafana at `http://127.0.0.1:3001` → **Connections → Data sources →
   GarminDash TimescaleDB** shows a green "Data source is working".
 - Postgres has **no** published port — reachable only by service DNS on the
@@ -67,20 +79,24 @@ never appear. Lab-draw annotations read a `lab_draws` view (columns
 
 ## 2. Backups
 
-Engine: **restic 0.19.0**, local repo default (`/data/backups/restic`), S3
-offsite opt-in. Postgres is dumped with `pg_dumpall` streamed into restic via
-`--stdin-from-command` so a failed dump aborts the snapshot. Roles/globals are
-included (needed for TimescaleDB restore).
+Engine: **restic**, running in the compose `backup` sidecar
+(`infra/backup/Dockerfile`: alpine + restic + postgresql17-client, so
+`pg_dumpall` and `restic` share one container). Local repo default `/repo`
+(bind-mounted `./backups`), S3 offsite opt-in. Postgres is dumped with
+`pg_dumpall` streamed into restic via `--stdin-from-command` so a failed dump
+aborts the snapshot. Roles/globals are included (needed for TimescaleDB
+restore).
 
 ```sh
-# Manual runs (normally driven by systemd timers)
-scripts/backup.sh daily     # backup + forget (no prune)
-scripts/backup.sh weekly    # backup + forget --prune
-scripts/backup.sh monthly   # backup + forget --prune + check --read-data-subset=10%
+# Manual runs (normally driven by systemd timers on the host)
+docker compose --profile backup run --rm backup /scripts/backup.sh daily    # backup + forget (no prune)
+docker compose --profile backup run --rm backup /scripts/backup.sh weekly   # backup + forget --prune
+docker compose --profile backup run --rm backup /scripts/backup.sh monthly  # + check --read-data-subset=10%
+# (make backup = the daily variant)
 
 # Inspect
-restic snapshots --tag pgdump
-restic stats
+docker compose --profile backup run --rm backup restic snapshots --tag pgdump
+docker compose --profile backup run --rm backup restic stats
 ```
 
 Retention policy (applied by `forget`): `--keep-daily 7 --keep-weekly 5
@@ -96,8 +112,10 @@ launchd (`StartCalendarInterval`).
 second S3 repo with matching `--copy-chunker-params`, path-style URLs, an
 append-only backup key + a separate delete-capable prune key.
 
-**Required env** (from SOPS `app.env`): `RESTIC_REPOSITORY`,
-`RESTIC_PASSWORD_FILE` (0600, preferred over `RESTIC_PASSWORD`), `POSTGRES_USER`.
+**Required env:** compose wires everything on the backup service
+(`RESTIC_REPOSITORY=/repo`, `RESTIC_PASSWORD` from `.env`/SOPS, `PGHOST`,
+`PGPASSWORD`). Outside compose, prefer `RESTIC_PASSWORD_FILE` (0600) over
+`RESTIC_PASSWORD`. On Linux, `./backups` must be writable by uid 10001.
 
 ---
 
@@ -110,9 +128,10 @@ clobbers the live DB unless you point `RESTORE_DB` at it.
 
 ```sh
 # Restore latest snapshot into a scratch DB and count hypertables
-scripts/restore.sh
-# Restore a specific snapshot
-SNAPSHOT_ID=<id> RESTORE_DB=garmindash_dr scripts/restore.sh
+docker compose --profile backup run --rm backup /scripts/restore.sh
+# Restore a specific snapshot into a named scratch DB
+docker compose --profile backup run --rm \
+  -e SNAPSHOT_ID=<id> -e RESTORE_DB=garmindash_dr backup /scripts/restore.sh
 ```
 
 **Test the restore before you rely on it** (DoD, §11.3). Steps performed:
@@ -141,8 +160,10 @@ schedule (the #1 cause of multi-day 429 lockouts).
   the host to refresh the token store, then clear the circuit.
 
 ```sh
-# One-time interactive re-auth (prompts for MFA) — refreshes ~/.garminconnect
-docker compose run --rm sync-worker python -m garmindash.ingest.garmin.bootstrap
+# One-time interactive re-auth (prompts for MFA) — refreshes /data/garminconnect
+# in the garmin_tokens volume. There is no dedicated bootstrap CLI module yet;
+# use the documented inline snippet from docs/DEPLOYMENT.md §2.6:
+docker compose run --rm sync-worker python -c "<see DEPLOYMENT.md §2.6>"
 
 # Clear the circuit breaker after a successful re-auth
 docker compose exec timescaledb psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c \

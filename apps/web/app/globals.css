@@ -211,4 +211,58 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Micro-type scale: the one sanctioned size below text-xs. Use .text-micro
+     for dense annotations and .text-micro-caps for tiny section labels,
+     instead of scattering text-[10px]/text-[11px]. */
+  .text-micro {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .text-micro-caps {
+    font-size: 10px;
+    line-height: 1.3;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* Hover elevation for interactive cards (motion-safe by definition:
+     transitions are disabled under prefers-reduced-motion below). */
+  .card-interactive {
+    transition:
+      box-shadow 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .card-interactive:hover {
+    border-color: color-mix(in oklab, var(--primary) 25%, var(--border));
+    box-shadow: 0 4px 16px -8px color-mix(in oklab, var(--foreground) 25%, transparent);
+  }
+
+  /* Gentle rise-in for expanding sections (upload review panel). */
+  .animate-rise {
+    animation: gd-rise 200ms ease-out both;
+  }
+
+  @keyframes gd-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card-interactive {
+      transition: none;
+    }
+
+    .animate-rise {
+      animation: none;
+    }
+  }
 }

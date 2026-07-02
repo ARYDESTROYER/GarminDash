@@ -128,7 +128,7 @@ export function ConsentPanel() {
                 </div>
                 <div className="flex items-center gap-2">
                   {rowPending ? (
-                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <span className="text-micro-caps text-muted-foreground">
                       Saving…
                     </span>
                   ) : null}

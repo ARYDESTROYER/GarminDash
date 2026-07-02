@@ -1,6 +1,6 @@
 # GarminDash CI — docs/ARCHITECTURE.md §12.3.
-# Three jobs: python (uv sync/ruff/mypy/pytest), node (tsc/eslint), build-images.
-# Top-level concurrency cancels superseded runs.
+# Three jobs: python (uv sync/ruff/mypy/pytest), node (pnpm/tsc/eslint/build),
+# build-images. Top-level concurrency cancels superseded runs.
 
 name: ci
 
@@ -46,9 +46,16 @@ jobs:
       - name: Ruff format check
         run: uv run ruff format --check .
 
-      - name: Mypy (strict)
-        run: uv run mypy --strict .
+      # Scoped to the garmindash package ([tool.mypy] python_version=3.12 with
+      # documented per-module overrides). Run once, on the interpreter matching
+      # the config/Docker runtime — the 3.11 env lacks the py3.12-only extras
+      # (garminconnect) and 3.13 adds no signal.
+      - name: Mypy (strict, garmindash)
+        if: matrix.python-version == '3.12'
+        run: uv run mypy --strict garmindash
 
+      # Integration tests self-skip when no usable Docker daemon/testcontainers
+      # is available and run for real on ubuntu-latest (docker is preinstalled).
       - name: Pytest
         run: uv run pytest --cov
 
@@ -62,27 +69,41 @@ jobs:
     defaults:
       run:
         working-directory: apps/web
+    env:
+      # apps/web has no "packageManager" field; suppress corepack's interactive
+      # download prompt and pin pnpm explicitly (matches apps/web/Dockerfile).
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
     steps:
       - uses: actions/checkout@v4
+
+      # corepack must be enabled BEFORE setup-node's `cache: pnpm` probes for
+      # the pnpm binary.
+      - name: Enable corepack (pnpm)
+        run: corepack enable && corepack prepare pnpm@9.15.0 --activate
 
       - name: Set up Node
         uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node-version }}
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Type-check
-        run: npx tsc --noEmit
+        run: pnpm exec tsc --noEmit
 
       - name: ESLint
-        run: npx eslint .
+        run: pnpm exec eslint .
 
+      - name: Build (next build, standalone)
+        run: pnpm build
+
+  # Validates both Dockerfiles on every PR (amd64 build, no push); pushes
+  # sha/branch-tagged multi-arch images to GHCR on main.
   build-images:
-    name: build-images
+    name: build-images (${{ matrix.image }})
     runs-on: ubuntu-latest
     needs: [python, node]
     permissions:
@@ -96,6 +117,8 @@ jobs:
             context: apps/api
           - image: garmindash-web
             context: apps/web
+          - image: garmindash-backup
+            context: infra/backup
     steps:
       - uses: actions/checkout@v4
 
@@ -104,6 +127,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io

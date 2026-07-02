@@ -1,0 +1,9 @@
+{
+  "userId": 12345678,
+  "calendarDate": "2026-07-01",
+  "valueInML": 1650.0,
+  "goalInML": 2400.0,
+  "dailyAverageinML": 1820.0,
+  "sweatLossInML": 350.0,
+  "activityIntakeInML": 250.0
+}

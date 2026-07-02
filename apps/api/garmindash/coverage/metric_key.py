@@ -39,6 +39,16 @@ class MetricKey(str, Enum):
     VO2MAX = "garmin.vo2max"
     VO2MAX_CYCLING = "garmin.vo2max_cycling"
     FITNESS_AGE = "garmin.fitness_age"
+    HYDRATION_INTAKE = "garmin.hydration_intake"
+    TRAINING_EFFECT_AEROBIC = "garmin.training_effect_aerobic"
+    TRAINING_EFFECT_ANAEROBIC = "garmin.training_effect_anaerobic"
+    ENDURANCE_SCORE = "garmin.endurance_score"
+    HILL_SCORE = "garmin.hill_score"
+    LACTATE_THRESHOLD_HR = "garmin.lactate_threshold_hr"
+
+    # --- Garmin women's health ---
+    MENSTRUAL_CYCLE_DAY = "garmin.menstrual_cycle_day"
+    MENSTRUAL_PHASE = "garmin.menstrual_phase"
 
     # --- Garmin sleep ---
     SLEEP_TOTAL = "garmin.sleep_total"

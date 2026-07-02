@@ -141,7 +141,7 @@ function Stat({
 }) {
   return (
     <div className="rounded-md border border-border/70 bg-muted/30 px-3 py-2">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="text-micro-caps font-medium text-muted-foreground">
         {label}
       </div>
       <div

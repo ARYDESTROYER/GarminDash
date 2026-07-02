@@ -39,6 +39,7 @@ import { LabTrendChart } from "@/components/labs/trend-chart";
 import { labColumns } from "@/components/labs/columns";
 import {
   panelLabel,
+  rowPanel,
   VERIFICATION_META,
 } from "@/components/labs/lib";
 import { ReviewPanel } from "@/components/labs/review-panel";
@@ -141,9 +142,9 @@ export function LabsTable() {
 
   const rows = React.useMemo(() => data?.results ?? [], [data]);
 
-  // Derive facet option lists from the data.
+  // Derive facet option lists from the data (API panel or local fallback).
   const panelOptions = React.useMemo(
-    () => Array.from(new Set(rows.map((r) => r.panel))).sort(),
+    () => Array.from(new Set(rows.map((r) => rowPanel(r)))).sort(),
     [rows],
   );
   const statusOptions = React.useMemo(
@@ -192,8 +193,8 @@ export function LabsTable() {
       const r = row.original;
       return (
         r.display.toLowerCase().includes(q) ||
-        r.analyte_code.toLowerCase().includes(q) ||
-        panelLabel(r.panel).toLowerCase().includes(q)
+        (r.analyte_code ?? "").toLowerCase().includes(q) ||
+        panelLabel(rowPanel(r)).toLowerCase().includes(q)
       );
     },
     getCoreRowModel: getCoreRowModel(),
@@ -382,7 +383,7 @@ function GroupedRows({
   const out: React.ReactNode[] = [];
 
   for (const row of rows) {
-    const panel = row.original.panel;
+    const panel = rowPanel(row.original);
     if (panel !== lastPanel) {
       lastPanel = panel;
       out.push(

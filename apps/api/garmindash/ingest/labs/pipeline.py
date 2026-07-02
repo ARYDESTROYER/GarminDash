@@ -12,8 +12,6 @@ and turns a parsed :class:`LabReport` into :class:`ProcessedRow` records.
 
 from __future__ import annotations
 
-import hashlib
-import json
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
@@ -34,6 +32,7 @@ from garmindash.ingest.labs.verify import (
     route,
 )
 from garmindash.normalize.interpretation import to_fhir_interpretation
+from garmindash.repository.idempotency import lab_ingest_key
 
 log = structlog.get_logger(__name__)
 
@@ -78,25 +77,28 @@ def dedup_key(
     unit: str | None,
     specimen: str | None = None,
 ) -> str:
-    """SHA-256 over JCS-canonical JSON of the STABLE dedup fields (PURE).
+    """Pipeline-shaped adapter over the ONE canonical lab ingest key (PURE).
 
-    Keys are lexicographically sorted (RFC 8785 spirit) and the effective time is
-    truncated to an ISO date for date-only labs. Never includes ingest/receipt
-    time or an auto-increment id. Returns the hex digest stored in
-    ``lab_results.ingest_key`` and ``Observation.identifier``.
+    INVARIANT: there is exactly one ingest-key implementation in the codebase —
+    :func:`garmindash.repository.idempotency.lab_ingest_key` (SHA-256 over RFC
+    8785/JCS canonical JSON, effective time truncated to an ISO date). This
+    function only adapts the pipeline's argument shape and MUST NOT hash
+    anything itself, so the pipeline, the repository upsert, and the mock upload
+    store always agree on the same key for the same row (pinned by
+    ``test_idempotency``). Numeric ``value`` wins; qualitative rows fold
+    ``value_text`` into the ``value`` slot (JCS keeps ``5.4`` and ``"5.4"``
+    distinct). Returns the hex digest stored in ``lab_results.ingest_key`` and
+    ``Observation.identifier``.
     """
-    payload = {
-        "code": loinc_code,
-        "code_system": code_system,
-        "effective": effective.date().isoformat(),
-        "patient_id": patient_id,
-        "specimen": specimen,
-        "unit": unit,
-        "value": value,
-        "value_text": value_text,
-    }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return lab_ingest_key(
+        patient_id=patient_id,
+        code_system=code_system,
+        code=loinc_code,
+        effective=effective,
+        value=value if value is not None else value_text,
+        unit=unit,
+        specimen=specimen,
+    )
 
 
 def _range_plausible(row: NormalizedRow) -> bool:
@@ -211,7 +213,8 @@ def process_report(report: LabReport, *, patient_id: str) -> ProcessedReport:
     """Process a parsed :class:`LabReport` into deduped :class:`ProcessedRow`s (PURE).
 
     Later rows sharing an ``ingest_key`` with an earlier row are dropped
-    (idempotency mirror of the Postgres ``ON CONFLICT (ingest_key)`` guard).
+    (idempotency mirror of the Postgres ``ON CONFLICT (ingest_key, collected_at)``
+    guard).
     """
     seen: set[str] = set()
     out: list[ProcessedRow] = []

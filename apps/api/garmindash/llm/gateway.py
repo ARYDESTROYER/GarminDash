@@ -17,14 +17,24 @@ The load-bearing policy pieces are PURE functions, unit-tested WITHOUT any model
   + numeric values; the redaction map is returned separately and kept local-only.
 * :func:`build_audit_row` — constructs the append-only, hash-chained audit row
   from the SDK usage object (hashes, never raw content).
+
+Synchronous callers (e.g. the labs Layer-1 parse, which runs inside the upload
+pipeline) use :func:`complete_structured`: it builds an :class:`LLMRequest`
+(system + user messages, optional strict ``response_schema`` mapped to the
+provider ``response_format``), drives the async :func:`call_llm` choke-point to
+completion — ``asyncio.run`` when no loop is running, a fresh loop on a worker
+thread when one is — and returns the raw JSON/content string. It is a thin
+wrapper: consent, redaction, and audit still all happen inside :func:`call_llm`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import hashlib
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -463,6 +473,115 @@ def _serialize_response(response: Any) -> Any:
     return str(response)
 
 
+# --- Sync convenience for pipeline callers --------------------------------------
+
+
+def run_coroutine_sync(coro: Any) -> Any:
+    """Run a coroutine to completion from synchronous code (loop-safe).
+
+    ``asyncio.run`` when no event loop is running in this thread; when one IS
+    running (a sync helper invoked from async context), the coroutine runs on a
+    fresh loop in a short-lived worker thread — never blocks/re-enters the
+    caller's loop.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()
+
+
+def response_content(response: Any) -> str | None:
+    """Extract the first-choice message content from an SDK/dict response."""
+    choices = getattr(response, "choices", None)
+    if choices is None and isinstance(response, dict):
+        choices = response.get("choices")
+    if not choices:
+        return None
+    first = choices[0]
+    message = getattr(first, "message", None)
+    if message is None and isinstance(first, dict):
+        message = first.get("message")
+    if message is None:
+        return None
+    content = getattr(message, "content", None)
+    if content is None and isinstance(message, dict):
+        content = message.get("content")
+    return content if isinstance(content, str) else None
+
+
+def complete_structured(
+    *,
+    model: str,
+    system: str,
+    user: str,
+    response_schema: dict[str, Any] | None = None,
+    temperature: float | None = 0.0,
+    max_tokens: int | None = None,
+    consent_reader: Any | None = None,
+    audit_writer: Any | None = None,
+    prev_hash: str | None = None,
+) -> str:
+    """Synchronous structured completion through the :func:`call_llm` choke-point.
+
+    Builds the :class:`LLMRequest` (system + user messages; ``response_schema``
+    becomes a strict ``response_format`` json_schema, which LiteLLM maps to each
+    provider's grammar-constrained mode), runs the async gateway to completion
+    via :func:`run_coroutine_sync`, and returns the raw content string (the JSON
+    document for schema-constrained calls).
+
+    Args:
+        model: Registry alias (e.g. ``"local-qwen"``) — NOT a raw model id.
+        system: System prompt.
+        user: User content.
+        response_schema: Optional strict JSON schema constraining the output.
+        temperature: Sampling temperature (default 0.0 — extraction wants greedy).
+        max_tokens: Optional completion cap.
+        consent_reader / audit_writer / prev_hash: Passed through to
+            :func:`call_llm` (consent stays fail-closed for egress aliases).
+
+    Raises:
+        RuntimeError: When the provider returns no content (refusal/empty).
+        Whatever :func:`call_llm` raises (no litellm, unreachable backend,
+        :class:`EgressNotConsentedError`, ...) — callers like
+        ``uploads._try_llm_parse`` treat ANY exception as "LLM unavailable".
+    """
+    extra: dict[str, Any] = {}
+    if response_schema is not None:
+        extra["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "structured_output",
+                "schema": response_schema,
+                "strict": True,
+            },
+        }
+    request = LLMRequest(
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        temperature=temperature,
+        max_tokens=max_tokens,
+        stream=False,
+        extra=extra,
+    )
+    response = run_coroutine_sync(
+        call_llm(
+            model,
+            request,
+            consent_reader=consent_reader,
+            audit_writer=audit_writer,
+            prev_hash=prev_hash,
+        )
+    )
+    content = response_content(response)
+    if content is None:
+        raise RuntimeError(f"LLM returned no content for alias {model!r}")
+    return content
+
+
 __all__ = [
     "Provider",
     "ConsentRow",
@@ -480,4 +599,7 @@ __all__ = [
     "sha256_hex",
     "hash_payload",
     "call_llm",
+    "complete_structured",
+    "response_content",
+    "run_coroutine_sync",
 ]

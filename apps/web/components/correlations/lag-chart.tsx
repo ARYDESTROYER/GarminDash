@@ -19,6 +19,7 @@ import {
 } from "recharts";
 
 import { AXIS_TICK_STYLE, rechartsTheme } from "@/components/charts/theme";
+import { useChartTheme } from "@/components/charts/use-chart-theme";
 import type { LagPoint } from "@/components/correlations/stats";
 
 const POS = "#0072b2"; // blue
@@ -79,7 +80,7 @@ function LagTooltip({
 }
 
 export function LagChart({ data, minN, peakLag }: LagChartProps) {
-  const theme = rechartsTheme();
+  const theme = useChartTheme(); // re-reads CSS vars on theme change
   return (
     <div className="h-[160px] w-full">
       <ResponsiveContainer width="100%" height="100%">

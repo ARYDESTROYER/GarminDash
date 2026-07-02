@@ -5,8 +5,15 @@
 # the `$__timeGroupAlias` macro emit native `time_bucket()` instead of the
 # slower epoch-floor SQL. Every dashboard references this datasource by the
 # fixed uid `garmin-timescaledb`, so panels never break with "datasource not
-# found". The password is injected from ${GRAFANA_DB_PASSWORD} (SOPS-managed,
-# see secrets/README.md) — never committed in plaintext.
+# found".
+#
+# ${GRAFANA_DB_*} are expanded BY GRAFANA from the container environment —
+# docker-compose.yml passes all four on the grafana service. Grafana's
+# provisioning interpolation does NOT support `${VAR:-default}` fallbacks, so
+# the defaults live in compose, and every variable here must be set. The
+# password comes from ${GRAFANA_DB_PASSWORD} (SOPS-managed in production, see
+# secrets/README.md) — never committed in plaintext. The role is the
+# SELECT-only `grafana_ro` created by infra/db/init/02-grafana-ro.sh.
 apiVersion: 1
 
 datasources:
@@ -15,11 +22,10 @@ datasources:
     type: grafana-postgresql-datasource
     access: proxy
     # Service DNS name on the internal `data` network; Postgres has no
-    # published port (§3.2). Override via env if the compose service is renamed.
-    url: ${GRAFANA_DB_HOST:-timescaledb}:5432
-    user: ${GRAFANA_DB_USER:-grafana_ro}
-    # Default database; the migration provisions a read-only `grafana_ro` role.
-    database: ${GRAFANA_DB_NAME:-garmindash}
+    # published port (§3.2).
+    url: ${GRAFANA_DB_HOST}:5432
+    user: ${GRAFANA_DB_USER}
+    database: ${GRAFANA_DB_NAME}
     isDefault: true
     editable: false
     jsonData:

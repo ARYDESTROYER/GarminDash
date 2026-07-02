@@ -22,7 +22,9 @@ import {
   getSyncState,
   getTimeseries,
   getToday,
+  isMock,
   putConsent,
+  uploadLabReport,
   verifyLab,
   type LabsParams,
   type TimeseriesParams,
@@ -32,7 +34,7 @@ import type {
   EgressResponse,
   LabsResponse,
   LabVerifyRequest,
-  ModelAlias,
+  ModelsResponse,
   Readiness,
   SyncState,
   TimeseriesResponse,
@@ -88,7 +90,7 @@ export function useSyncState(): UseQueryResult<SyncState> {
   return useQuery({ queryKey: queryKeys.sync, queryFn: getSyncState });
 }
 
-export function useModels(): UseQueryResult<ModelAlias[]> {
+export function useModels(): UseQueryResult<ModelsResponse> {
   return useQuery({ queryKey: queryKeys.models, queryFn: getModels });
 }
 
@@ -97,6 +99,38 @@ export function useVerifyLab() {
   return useMutation({
     mutationFn: (vars: { id: string; body: LabVerifyRequest }) =>
       verifyLab(vars.id, vars.body),
+    onSuccess: (_data, vars) => {
+      // Write the transition into every cached labs query so the row updates
+      // immediately (in mock mode a refetch would return identical data).
+      qc.setQueriesData<LabsResponse>({ queryKey: ["labs"] }, (old) =>
+        old
+          ? {
+              results: old.results.map((r) =>
+                r.id === vars.id
+                  ? {
+                      ...r,
+                      verification_status: vars.body.status,
+                      ...(vars.body.value != null
+                        ? { value: vars.body.value }
+                        : {}),
+                      ...(vars.body.unit ? { unit: vars.body.unit } : {}),
+                    }
+                  : r,
+              ),
+            }
+          : old,
+      );
+      // Real mode: reconcile with the server's canonical row afterwards.
+      if (!isMock()) void qc.invalidateQueries({ queryKey: ["labs"] });
+    },
+  });
+}
+
+/** Upload one lab report; new rows appear in the table via invalidation. */
+export function useUploadLabReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => uploadLabReport(file),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["labs"] });
     },

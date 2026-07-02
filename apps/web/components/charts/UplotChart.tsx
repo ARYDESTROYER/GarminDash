@@ -13,11 +13,14 @@
  * - Sync: optional cursor sync group so multiple panels share the x cursor.
  * - Envelope: optional per-bucket min/max band drawn behind the line (LTTB can
  *   drop transient spikes, so the band preserves them visually).
- * - Theme: axis/grid colors are read from CSS custom properties at mount.
+ * - Theme: axis/grid colors are read from CSS custom properties at mount and
+ *   re-read (plot recreated) when next-themes' resolvedTheme changes, so the
+ *   canvas re-themes with the rest of the UI.
  */
 
 import "uplot/dist/uPlot.min.css";
 
+import { useTheme } from "next-themes";
 import type uPlotNS from "uplot";
 import * as React from "react";
 
@@ -74,6 +77,8 @@ export function UplotChart({
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const plotRef = React.useRef<uPlotNS | null>(null);
   const [ready, setReady] = React.useState(false);
+  // Recreate the plot when the theme flips so axis/grid colors are re-read.
+  const { resolvedTheme } = useTheme();
 
   // Build columnar AlignedData: [x, ...series, envMin?, envMax?].
   const data = React.useMemo(() => {
@@ -248,7 +253,7 @@ export function UplotChart({
       plotRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [height, syncKey, unit]);
+  }, [height, syncKey, unit, resolvedTheme]);
 
   // Push new data on prop change without recreating the plot.
   React.useEffect(() => {

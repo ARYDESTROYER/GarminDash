@@ -1,0 +1,8 @@
+{
+  "userProfilePK": 12345678,
+  "calendarDate": "2026-07-01",
+  "lowestRespirationValue": 11.0,
+  "highestRespirationValue": 18.0,
+  "avgWakingRespirationValue": 14.0,
+  "avgSleepRespirationValue": 13.0
+}

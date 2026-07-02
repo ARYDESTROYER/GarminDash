@@ -21,6 +21,7 @@ import {
 } from "recharts";
 
 import { AXIS_TICK_STYLE, rechartsTheme } from "@/components/charts/theme";
+import { useChartTheme } from "@/components/charts/use-chart-theme";
 import { formatDate } from "@/lib/format";
 import type { DailyPoint } from "@/components/activity/useActivityData";
 
@@ -71,7 +72,7 @@ function ChartTooltip({
 }
 
 export function IntensityMinutes({ daily }: { daily: DailyPoint[] }) {
-  const theme = React.useMemo(() => rechartsTheme(), []);
+  const theme = useChartTheme(); // re-reads CSS vars on theme change
   const rows: Row[] = daily.slice(-14).map((d) => ({
     ms: d.ms,
     moderate: d.moderate,

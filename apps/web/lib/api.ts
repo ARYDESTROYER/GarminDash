@@ -11,19 +11,21 @@ import {
   buildConsent,
   buildEgress,
   buildLabs,
+  buildLabUpload,
   buildReadiness,
   buildSyncState,
   buildTimeseries,
   buildToday,
-  MODEL_ALIASES,
+  MODELS_RESPONSE,
 } from "@/lib/mock/dataset";
 import type {
   Aggregation,
   ConsentEntry,
   EgressResponse,
   LabsResponse,
+  LabUploadResponse,
   LabVerifyRequest,
-  ModelAlias,
+  ModelsResponse,
   Readiness,
   SyncState,
   TimeseriesResponse,
@@ -37,13 +39,35 @@ export function isMock(): boolean {
   return process.env.NEXT_PUBLIC_API_MOCK !== "0";
 }
 
+/** Non-2xx API response, carrying the FastAPI `detail` string when present. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+/** Read FastAPI's `{ detail }` from an error response, tolerating non-JSON. */
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { detail?: unknown };
+    if (typeof body.detail === "string" && body.detail) return body.detail;
+  } catch {
+    // fall through to the generic message
+  }
+  return `Request failed: ${res.status} ${res.statusText}`;
+}
+
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: { "content-type": "application/json", ...init?.headers },
   });
   if (!res.ok) {
-    throw new Error(`API ${path} failed: ${res.status} ${res.statusText}`);
+    throw new ApiError(res.status, await errorDetail(res));
   }
   return (await res.json()) as T;
 }
@@ -109,6 +133,58 @@ export async function verifyLab(
   });
 }
 
+/** Client-side mirror of the backend's upload limits (25 MB, PDF/TXT only). */
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+const UPLOAD_EXTENSIONS = [".pdf", ".txt"];
+
+function isAcceptedReport(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return (
+    UPLOAD_EXTENSIONS.some((ext) => name.endsWith(ext)) ||
+    file.type === "application/pdf" ||
+    file.type === "text/plain"
+  );
+}
+
+/**
+ * POST /api/labs/upload (multipart). Rejects with an ApiError carrying the
+ * backend's `detail` string on 400/413/415/503. In mock mode the accepted-type
+ * and size gates still apply (same detail wording), then a deterministic
+ * simulated pipeline response is returned with no network.
+ */
+export async function uploadLabReport(file: File): Promise<LabUploadResponse> {
+  if (isMock()) {
+    if (!isAcceptedReport(file)) {
+      throw new ApiError(
+        415,
+        `unsupported file type '${file.name}'; upload a PDF`,
+      );
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      throw new ApiError(413, "file exceeds 25 MB limit");
+    }
+    if (file.size === 0) {
+      throw new ApiError(400, "empty upload");
+    }
+    // Small deterministic delay so the uploading state is visible/testable.
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    return buildLabUpload(file.name);
+  }
+
+  const form = new FormData();
+  form.append("file", file, file.name);
+  // NOTE: no content-type header — the browser sets the multipart boundary.
+  const res = await fetch(`${API_BASE}/api/labs/upload`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, await errorDetail(res));
+  }
+  return (await res.json()) as LabUploadResponse;
+}
+
 export async function getConsent(): Promise<ConsentEntry[]> {
   if (isMock()) return buildConsent();
   return fetchJson<ConsentEntry[]>("/api/settings/consent");
@@ -131,10 +207,10 @@ export async function getEgress(): Promise<EgressResponse> {
 
 export async function getSyncState(): Promise<SyncState> {
   if (isMock()) return buildSyncState();
-  return fetchJson<SyncState>("/api/sync/state");
+  return fetchJson<SyncState>("/api/sync/status");
 }
 
-export async function getModels(): Promise<ModelAlias[]> {
-  if (isMock()) return MODEL_ALIASES;
-  return fetchJson<ModelAlias[]>("/api/chat/models");
+export async function getModels(): Promise<ModelsResponse> {
+  if (isMock()) return MODELS_RESPONSE;
+  return fetchJson<ModelsResponse>("/api/chat/models");
 }

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Composer } from "@/components/chat/composer";
 import { CrisisSafetyCard } from "@/components/chat/crisis-safety-card";
 import { EgressConsent } from "@/components/chat/egress-consent";
-import { ModelChannelBadge } from "@/components/chat/model-picker";
+import { ModelChannelBadge, modelLabel } from "@/components/chat/model-picker";
 import {
   MessageList,
   MessageListSkeleton,
@@ -17,7 +17,7 @@ import { StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useModels } from "@/lib/queries";
-import type { ModelAlias } from "@/lib/types";
+import type { ModelInfo } from "@/lib/types";
 
 const SUGGESTIONS = [
   "How did I sleep this week?",
@@ -85,27 +85,31 @@ function ErrorState({ message }: { message: string }) {
 
 export function ChatPanel() {
   const modelsQuery = useModels();
-  const models: ModelAlias[] = useMemo(
-    () => modelsQuery.data ?? [],
+  const models: ModelInfo[] = useMemo(
+    () => modelsQuery.data?.models ?? [],
     [modelsQuery.data],
   );
+  const defaultAlias = modelsQuery.data?.default;
 
   const [model, setModel] = useState<string>("");
   const [input, setInput] = useState("");
   // Session-scoped set of cloud aliases the user has already consented to.
   const [consented, setConsented] = useState<Set<string>>(new Set());
   // A cloud alias awaiting egress consent (selected but not yet confirmed).
-  const [pendingModel, setPendingModel] = useState<ModelAlias | null>(null);
+  const [pendingModel, setPendingModel] = useState<ModelInfo | null>(null);
 
   const { turns, isStreaming, error, send } = useChatStream();
 
-  // Seed the default model (local default) once models load.
+  // Seed the registry's default alias (falling back to any local) once loaded.
   useEffect(() => {
     if (!model && models.length > 0) {
-      const local = models.find((m) => m.is_local) ?? models[0];
-      if (local) setModel(local.alias);
+      const preferred =
+        models.find((m) => m.alias === defaultAlias) ??
+        models.find((m) => m.local) ??
+        models[0];
+      if (preferred) setModel(preferred.alias);
     }
-  }, [model, models]);
+  }, [model, models, defaultAlias]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -120,7 +124,7 @@ export function ChatPanel() {
   function requestModel(alias: string) {
     const target = models.find((m) => m.alias === alias);
     if (!target) return;
-    if (target.is_egress && !consented.has(alias)) {
+    if (target.requires_consent && !consented.has(alias)) {
       setPendingModel(target);
       return;
     }
@@ -172,7 +176,7 @@ export function ChatPanel() {
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             Answering with
             <span className="font-medium text-foreground">
-              {activeModel.label}
+              {modelLabel(activeModel)}
             </span>
             <ModelChannelBadge model={activeModel} />
           </span>
@@ -231,7 +235,7 @@ export function ChatPanel() {
         disabled={isStreaming || !model}
         isStreaming={isStreaming}
       />
-      <p className="text-center text-[11px] text-muted-foreground">
+      <p className="text-micro text-center text-muted-foreground">
         The assistant runs a crisis short-circuit before any model call and
         surfaces human help lines instead of clinical advice.
       </p>

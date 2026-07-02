@@ -111,7 +111,7 @@ export function StepsHeatmap({ daily }: { daily: DailyPoint[] }) {
       >
         <div className="flex gap-2">
           {/* Weekday axis */}
-          <div className="flex flex-col gap-[3px] pt-[18px] text-[10px] text-muted-foreground">
+          <div className="flex flex-col gap-[3px] pt-[18px] text-micro text-muted-foreground">
             {DOW_LABELS.map((label, i) => (
               <div key={i} className="flex h-3 items-center leading-none">
                 {label}
@@ -125,7 +125,7 @@ export function StepsHeatmap({ daily }: { daily: DailyPoint[] }) {
               {monthLabels.map((label, i) => (
                 <div
                   key={i}
-                  className="h-3 w-3 text-[10px] leading-none text-muted-foreground"
+                  className="h-3 w-3 text-micro leading-none text-muted-foreground"
                 >
                   {label ?? ""}
                 </div>
@@ -180,7 +180,7 @@ export function StepsHeatmap({ daily }: { daily: DailyPoint[] }) {
         </div>
 
         {/* Legend */}
-        <div className="mt-3 flex items-center gap-1.5 pl-8 text-[11px] text-muted-foreground">
+        <div className="mt-3 flex items-center gap-1.5 pl-8 text-micro text-muted-foreground">
           <span>Fewer</span>
           {LEVEL_CLASS.map((c, i) => (
             <span key={i} className={cn("size-3 rounded-[2px]", c)} />

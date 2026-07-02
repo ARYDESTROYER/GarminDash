@@ -2,16 +2,23 @@
 
 import { Cloud, ShieldAlert, X } from "lucide-react";
 
+import { modelLabel } from "@/components/chat/model-picker";
 import { StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { ModelAlias } from "@/lib/types";
+import type { ModelInfo } from "@/lib/types";
 
 interface EgressConsentProps {
-  model: ModelAlias;
+  model: ModelInfo;
   onConfirm: () => void;
   onCancel: () => void;
 }
+
+/** Known provider → API host, for the "your data goes here" disclosure. */
+const PROVIDER_HOSTS: Record<string, string> = {
+  anthropic: "api.anthropic.com",
+  openai: "api.openai.com",
+};
 
 /**
  * Egress-consent confirmation surface. Shown when a cloud model is picked and
@@ -24,10 +31,7 @@ export function EgressConsent({
   onConfirm,
   onCancel,
 }: EgressConsentProps) {
-  const host =
-    model.alias.startsWith("claude") || model.label.toLowerCase().includes("claude")
-      ? "api.anthropic.com"
-      : "api.openai.com";
+  const host = PROVIDER_HOSTS[model.provider] ?? `the ${model.provider} API`;
 
   return (
     <Card className="border-status-warning/60 bg-status-warning/5">
@@ -38,7 +42,7 @@ export function EgressConsent({
             <div>
               <p className="text-sm font-semibold">Confirm cloud egress</p>
               <p className="text-xs text-muted-foreground">
-                {model.label} is a third-party cloud model.
+                {modelLabel(model)} is a third-party cloud model.
               </p>
             </div>
           </div>
@@ -59,7 +63,7 @@ export function EgressConsent({
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={onConfirm} className="gap-1.5">
             <Cloud aria-hidden />
-            Consent &amp; use {model.label}
+            Consent &amp; use {modelLabel(model)}
           </Button>
           <Button size="sm" variant="ghost" onClick={onCancel} className="gap-1.5">
             <X aria-hidden />

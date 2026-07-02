@@ -3,9 +3,13 @@
 Fast trend queries live here alongside the FHIR JSONB source of truth. Two
 invariants from the architecture are enforced at *this* layer, not just the UI:
 
-* **Dedup / idempotency** via ``ingest_key CHAR(64) UNIQUE`` +
-  ``ON CONFLICT (ingest_key)`` (the key is computed by
-  :func:`garmindash.repository.idempotency.lab_ingest_key`). Re-ingesting the same
+* **Dedup / idempotency** via ``UNIQUE (ingest_key, collected_at)`` +
+  ``ON CONFLICT (ingest_key, collected_at)``. ``lab_results`` is a hypertable
+  partitioned on ``collected_at``, so the partition column MUST be part of the
+  unique index (see ``uq_lab_results_ingest_key`` in alembic 0001) and therefore
+  of the conflict arbiter. The key is computed by the single canonical
+  implementation :func:`garmindash.repository.idempotency.lab_ingest_key`
+  (``ingest.labs.pipeline.dedup_key`` delegates to it). Re-ingesting the same
   analyte is a no-op / controlled update, never a duplicate row.
 * **Trend safety** — trend/aggregate reads filter
   ``verification_status IN ('final','amended','corrected')`` so unverified
@@ -35,6 +39,7 @@ __all__ = [
     "TREND_STATUSES",
     "VALID_STATUSES",
     "upsert_lab_results",
+    "upsert_report",
     "list_labs",
     "set_status",
     "get_lab_trend",
@@ -80,7 +85,7 @@ def _lab_value_expr(col: str) -> str:
 _UPSERT_LAB_SQL = f"""
 INSERT INTO lab_results ({", ".join(_LAB_COLUMNS)})
 VALUES ({", ".join(_lab_value_expr(c) for c in _LAB_COLUMNS)})
-ON CONFLICT (ingest_key) DO UPDATE SET
+ON CONFLICT (ingest_key, collected_at) DO UPDATE SET
     value_num           = EXCLUDED.value_num,
     value_text          = EXCLUDED.value_text,
     unit                = EXCLUDED.unit,
@@ -111,12 +116,14 @@ def _lab_params(row: dict[str, Any]) -> dict[str, Any]:
 
 
 async def upsert_lab_results(session: AsyncSession, rows: list[dict[str, Any]]) -> list[int]:
-    """Insert/update lab analyte rows, deduped on ``ingest_key``.
+    """Insert/update lab analyte rows, deduped on ``(ingest_key, collected_at)``.
 
     Returns the list of affected row ids (in input order). ``ON CONFLICT
-    (ingest_key)`` makes re-ingest idempotent; ``verification_status`` is *not*
-    overwritten on conflict so a human's verification decision is never clobbered
-    by a re-parse.
+    (ingest_key, collected_at)`` — the exact arbiter of the migration's
+    ``uq_lab_results_ingest_key`` unique index (the hypertable partition column
+    must participate) — makes re-ingest idempotent; ``verification_status`` is
+    *not* overwritten on conflict so a human's verification decision is never
+    clobbered by a re-parse.
     """
     from sqlalchemy import text as _text
 
@@ -129,6 +136,56 @@ async def upsert_lab_results(session: AsyncSession, rows: list[dict[str, Any]]) 
             ids.append(rid)
     log.info("lab.upsert", offered=len(rows), affected=len(ids))
     return ids
+
+
+_UPSERT_REPORT_SQL = """
+INSERT INTO reports (user_id, source_pdf_hash, lab_name, vendor, report_date,
+                     extracted_text, page_count)
+VALUES (:user_id, :source_pdf_hash, :lab_name, :vendor, :report_date,
+        :extracted_text, :page_count)
+ON CONFLICT (source_pdf_hash) DO UPDATE SET
+    lab_name       = COALESCE(EXCLUDED.lab_name, reports.lab_name),
+    vendor         = COALESCE(EXCLUDED.vendor, reports.vendor),
+    report_date    = COALESCE(EXCLUDED.report_date, reports.report_date),
+    extracted_text = COALESCE(EXCLUDED.extracted_text, reports.extracted_text),
+    page_count     = COALESCE(EXCLUDED.page_count, reports.page_count)
+RETURNING id
+"""
+
+
+async def upsert_report(
+    session: AsyncSession,
+    *,
+    user_id: int,
+    source_pdf_hash: str,
+    lab_name: str | None = None,
+    vendor: str | None = None,
+    report_date: Any = None,
+    extracted_text: str | None = None,
+    page_count: int | None = None,
+) -> int:
+    """Insert/refresh one PDF-provenance row (§4.6), keyed on the file hash.
+
+    Re-uploading the same PDF updates metadata in place and returns the same
+    ``reports.id``, so ``lab_results.source_report_id`` stays stable.
+    """
+    from sqlalchemy import text as _text
+
+    result = await session.execute(
+        _text(_UPSERT_REPORT_SQL),
+        {
+            "user_id": user_id,
+            "source_pdf_hash": source_pdf_hash,
+            "lab_name": lab_name,
+            "vendor": vendor,
+            "report_date": report_date,
+            "extracted_text": extracted_text,
+            "page_count": page_count,
+        },
+    )
+    report_id = int(result.scalar_one())
+    log.info("lab.report_upsert", report_id=report_id, source_pdf_hash=source_pdf_hash[:12])
+    return report_id
 
 
 async def list_labs(

@@ -1,0 +1,17 @@
+{
+  "userId": 12345678,
+  "mostRecentTrainingStatus": {
+    "latestTrainingStatusData": {
+      "3498765432": {
+        "calendarDate": "2026-07-01",
+        "trainingStatus": 4,
+        "trainingStatusFeedbackPhrase": "PRODUCTIVE_4",
+        "acuteTrainingLoadDTO": {
+          "acwrStatus": "OPTIMAL",
+          "dailyTrainingLoadAcute": 352,
+          "dailyAcuteChronicWorkloadRatio": 0.9
+        }
+      }
+    }
+  }
+}

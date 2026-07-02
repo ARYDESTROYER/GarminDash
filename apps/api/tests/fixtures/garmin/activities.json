@@ -1,0 +1,27 @@
+[
+  {
+    "activityId": 101,
+    "activityName": "Morning Run",
+    "startTimeLocal": "2026-07-01 07:12:00",
+    "startTimeGMT": "2026-07-01 12:12:00",
+    "aerobicTrainingEffect": 3.2,
+    "anaerobicTrainingEffect": 0.8,
+    "vO2MaxValue": 48.0
+  },
+  {
+    "activityId": 102,
+    "activityName": "Evening Intervals",
+    "startTimeLocal": "2026-07-01 18:00:00",
+    "startTimeGMT": "2026-07-01 23:00:00",
+    "aerobicTrainingEffect": 2.1,
+    "anaerobicTrainingEffect": 1.4
+  },
+  {
+    "activityId": 103,
+    "activityName": "Recovery Ride",
+    "startTimeLocal": "2026-06-30 09:30:00",
+    "startTimeGMT": "2026-06-30 14:30:00",
+    "aerobicTrainingEffect": 1.1,
+    "anaerobicTrainingEffect": 0.2
+  }
+]

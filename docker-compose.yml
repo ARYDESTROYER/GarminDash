@@ -1,15 +1,25 @@
-# GarminDash — full self-hosted stack (docs/ARCHITECTURE.md §3.1/§3.2/§3.3).
+# GarminDash — full self-hosted stack (docs/ARCHITECTURE.md §3.1/§3.2/§3.3,
+# docs/DEPLOYMENT.md for the operator walkthrough).
 #
 # Networks (deny-by-default kill-switch):
 #   edge   bridge            frontend, api, grafana
-#   app    bridge            api, sync-worker, lab-parser, llm-gateway (outbound via egress-proxy)
-#   data   bridge internal   timescaledb, api, sync-worker, lab-parser, grafana, backup
+#   app    bridge            api, sync-worker, workers (outbound via egress-proxy)
+#   data   bridge internal   timescaledb, api, sync-worker, grafana, backup
 #   egress bridge            egress-proxy ONLY (the only path to the internet)
 #
-# llm-gateway never joins data or edge. Postgres publishes NO ports.
-# Every image tag is pinned; first-party images tagged by ${GIT_SHA}.
-# Hardening on every service: non-root, read_only where feasible, cap_drop ALL,
-# no-new-privileges, pids_limit, mem limits. Env comes from .env via ${VAR}.
+# Published ports (loopback only — remote access goes over an SSH tunnel):
+#   127.0.0.1:3000  frontend    127.0.0.1:8000  api    127.0.0.1:3001  grafana
+#
+# Postgres publishes NO ports. Every image tag is pinned; first-party images
+# tagged by ${GIT_SHA}. Hardening on every service: non-root, read_only where
+# feasible, cap_drop ALL, no-new-privileges, pids_limit, mem limits.
+# Env comes from .env via ${VAR} — see .env.example for every knob.
+#
+# Profiles:
+#   (none)          timescaledb, api, sync-worker, frontend, egress-proxy
+#   grafana         + grafana        (also matches "observability")
+#   backup          + backup         (restic + pg_dumpall sidecar)
+#   workers         + lab-parser, llm-gateway — placeholders, see their notes
 
 x-logging: &default-logging
   driver: json-file
@@ -40,10 +50,16 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-garmindash}
       # -ha image: data lives under /home/postgres/pgdata/data (the #1 pitfall).
       PGDATA: /home/postgres/pgdata/data
+      # Read by infra/db/init/02-grafana-ro.sh on FIRST init to create the
+      # SELECT-only grafana_ro role. Leave empty to skip (create it later by
+      # re-running the script via `docker compose exec`).
+      GRAFANA_DB_USER: ${GRAFANA_DB_USER:-grafana_ro}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-}
     volumes:
-      - timescale_data:/home/postgres/pgdata/data
-      # Bootstrap: CREATE EXTENSION timescaledb; CREATE EXTENSION vector;
+      # Bootstrap: extensions + grafana_ro role. initdb.d runs on empty PGDATA
+      # only; 02-grafana-ro.sh is idempotent and can be re-run manually.
       - ./infra/db/init:/docker-entrypoint-initdb.d:ro
+      - timescale_data:/home/postgres/pgdata/data
     # read_only rootfs + writable scratch that Postgres needs under it.
     read_only: true
     tmpfs:
@@ -64,7 +80,9 @@ services:
     shm_size: 256m
 
   # ---------------------------------------------------------------------
-  # FastAPI — only cross-tier service (edge + app + data).
+  # FastAPI — only cross-tier service (edge + app + data). Runs migrations
+  # on start (RUN_MIGRATIONS=true) and serves real data by default
+  # (USE_MOCK_DATA=false — requires the DB; flip to true for a demo stack).
   # ---------------------------------------------------------------------
   api:
     image: ghcr.io/${GHCR_OWNER:-garmindash}/garmindash-api:${GIT_SHA:-dev}
@@ -80,14 +98,25 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-prod}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DATABASE_URL: ${DATABASE_URL}
+      RUN_MIGRATIONS: "true"
+      # Real data needs the DB (Alembic schema + ingested rows). Set
+      # USE_MOCK_DATA=true in .env for a zero-data demo of the full stack.
+      USE_MOCK_DATA: ${USE_MOCK_DATA:-false}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required (>=32 bytes)}
+      # Empty disables login in prod (endpoint returns 503) — set to enable auth.
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
+      # JSON array string (pydantic list field) — see .env.example.
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:3000","http://127.0.0.1:3000"]}
       ENABLE_SYNC: ${ENABLE_SYNC:-false}
       ENABLE_EGRESS: ${ENABLE_EGRESS:-false}
       ENABLE_METRICS: ${ENABLE_METRICS:-false}
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
       # Cloud calls route through the egress-proxy only.
       HTTPS_PROXY: http://egress-proxy:3128
-      NO_PROXY: timescaledb,llm-gateway,localhost,127.0.0.1
+      NO_PROXY: timescaledb,localhost,127.0.0.1,host.docker.internal
+    volumes:
+      # Lab-PDF uploads are parsed in-process by the API (POST /api/labs/upload).
+      - lab_dropzone:/data/uploads
     depends_on:
       timescaledb:
         condition: service_healthy
@@ -96,6 +125,10 @@ services:
       - edge
       - app
       - data
+    ports:
+      # Loopback only: lets the browser (NEXT_PUBLIC_API_BASE) and local curl
+      # reach the API; never expose to the LAN.
+      - "127.0.0.1:8000:8000"
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')\""]
       interval: 15s
@@ -106,7 +139,9 @@ services:
     mem_limit: 1g
 
   # ---------------------------------------------------------------------
-  # Garmin daily sync (supercronic + sync CLI). Shares the api image.
+  # Garmin daily sync (supercronic + cron file baked into the api image at
+  # /etc/supercronic/garmin.cron). The cron job itself honors ENABLE_SYNC:
+  # with the default "false" it logs a skip line at 04:00 and does nothing.
   # ---------------------------------------------------------------------
   sync-worker:
     image: ghcr.io/${GHCR_OWNER:-garmindash}/garmindash-api:${GIT_SHA:-dev}
@@ -123,10 +158,12 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-prod}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DATABASE_URL: ${DATABASE_URL}
+      USE_MOCK_DATA: "false"
       TZ: ${SYNC_TZ:-UTC}
       ENABLE_SYNC: ${ENABLE_SYNC:-false}
+      TOKENSTORE_PATH: /data/garminconnect
       HTTPS_PROXY: http://egress-proxy:3128
-      NO_PROXY: timescaledb,llm-gateway,localhost,127.0.0.1
+      NO_PROXY: timescaledb,localhost,127.0.0.1
     volumes:
       # OAuth1+OAuth2 token store (mode 0600) persisted across runs.
       - garmin_tokens:/data/garminconnect
@@ -143,7 +180,11 @@ services:
     mem_limit: 768m
 
   # ---------------------------------------------------------------------
-  # Lab PDF pipeline. Gates on the DB AND the llm-gateway.
+  # Lab PDF pipeline worker — profile-gated PLACEHOLDER (profiles: workers).
+  # HONEST NOTE: today upload parsing runs IN the api process (POST
+  # /api/labs/upload); garmindash.ingest.labs.pipeline has no __main__, so
+  # `python -m` imports the module and exits 0. This service exists as the
+  # future home of an async dropzone watcher and is NOT part of `up -d`.
   # ---------------------------------------------------------------------
   lab-parser:
     image: ghcr.io/${GHCR_OWNER:-garmindash}/garmindash-api:${GIT_SHA:-dev}
@@ -151,6 +192,7 @@ services:
       context: ./apps/api
       dockerfile: Dockerfile
     <<: *hardening
+    profiles: ["workers"]
     user: "10001:10001"
     read_only: true
     tmpfs:
@@ -160,27 +202,28 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-prod}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DATABASE_URL: ${DATABASE_URL}
-      LLM_GATEWAY_URL: http://llm-gateway:8080
       HTTPS_PROXY: http://egress-proxy:3128
-      NO_PROXY: timescaledb,llm-gateway,localhost,127.0.0.1
+      NO_PROXY: timescaledb,localhost,127.0.0.1
     volumes:
       - lab_dropzone:/data/uploads
     depends_on:
       timescaledb:
         condition: service_healthy
         restart: true
-      llm-gateway:
-        condition: service_healthy
-        restart: true
     networks:
       - app
       - data
-    restart: on-failure
+    # Exits after the module import until a real watcher entrypoint lands.
+    restart: "no"
     pids_limit: 256
     mem_limit: 2g
 
   # ---------------------------------------------------------------------
-  # LLM router (LiteLLM). app ONLY — never data, never edge (kill-switch).
+  # LLM router — profile-gated PLACEHOLDER (profiles: workers).
+  # HONEST NOTE: the api talks to Ollama directly (OLLAMA_HOST) and routes
+  # cloud calls itself through garmindash.llm.gateway.call_llm + the
+  # egress-proxy. There is no separate gateway server yet: the module has no
+  # __main__ and serves no :8080. app network ONLY — never data, never edge.
   # ---------------------------------------------------------------------
   llm-gateway:
     image: ghcr.io/${GHCR_OWNER:-garmindash}/garmindash-api:${GIT_SHA:-dev}
@@ -188,6 +231,7 @@ services:
       context: ./apps/api
       dockerfile: Dockerfile
     <<: *hardening
+    profiles: ["workers"]
     user: "10001:10001"
     read_only: true
     tmpfs:
@@ -196,42 +240,41 @@ services:
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-prod}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      DATABASE_URL: ${DATABASE_URL}
       ENABLE_EGRESS: ${ENABLE_EGRESS:-false}
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # Cloud egress leaves ONLY through the proxy sidecar.
       HTTPS_PROXY: http://egress-proxy:3128
-      NO_PROXY: localhost,127.0.0.1
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\""]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
+      NO_PROXY: localhost,127.0.0.1,host.docker.internal
     networks:
       - app
+    restart: "no"
     pids_limit: 128
     mem_limit: 1g
 
   # ---------------------------------------------------------------------
-  # Next.js dashboard. edge only. Loopback-published.
+  # Next.js dashboard. edge only. Loopback-published. NEXT_PUBLIC_* are
+  # baked at build time (see apps/web/Dockerfile) — the browser calls the
+  # API at 127.0.0.1:8000, so both ports must be tunneled for remote use.
   # ---------------------------------------------------------------------
   frontend:
     image: ghcr.io/${GHCR_OWNER:-garmindash}/garmindash-web:${GIT_SHA:-dev}
     build:
       context: ./apps/web
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_MOCK: ${NEXT_PUBLIC_API_MOCK:-0}
+        NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-http://127.0.0.1:8000}
     <<: *hardening
     user: "10001:10001"
     read_only: true
     tmpfs:
       - /tmp
+      # Next.js runtime cache (images/ISR) — the only path the server writes.
+      - /app/.next/cache
     environment:
       NODE_ENV: production
-      API_BASE_URL: http://api:8000
-      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required (>=32 bytes)}
     depends_on:
       api:
         condition: service_healthy
@@ -241,11 +284,20 @@ services:
     ports:
       # Loopback only — never expose to the LAN.
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     pids_limit: 256
     mem_limit: 1g
 
   # ---------------------------------------------------------------------
-  # Grafana (early visibility) — profile-gated.
+  # Grafana (early visibility) — profile-gated. The GRAFANA_DB_* env vars
+  # are expanded BY GRAFANA inside provisioning/datasources/garmin.yaml
+  # (plain ${VAR} — Grafana provisioning does not support defaults), so all
+  # four must be passed into the container.
   # ---------------------------------------------------------------------
   grafana:
     image: grafana/grafana-oss:12.0.2
@@ -254,13 +306,18 @@ services:
     profiles: ["grafana", "observability"]
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
-      GF_DATABASE_PASSWORD: ${GRAFANA_DB_PASSWORD:?GRAFANA_DB_PASSWORD is required}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_SECURITY_ALLOW_EMBEDDING: "true"
+      # Datasource provisioning inputs (grafana/provisioning/datasources/garmin.yaml).
+      GRAFANA_DB_HOST: ${GRAFANA_DB_HOST:-timescaledb}
+      GRAFANA_DB_USER: ${GRAFANA_DB_USER:-grafana_ro}
+      GRAFANA_DB_NAME: ${GRAFANA_DB_NAME:-garmindash}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:?GRAFANA_DB_PASSWORD is required}
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/grafana.ini:/etc/grafana/grafana.ini:ro
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
@@ -276,23 +333,36 @@ services:
     mem_limit: 512m
 
   # ---------------------------------------------------------------------
-  # Backup (restic) — profile-gated, local repo by default.
+  # Backup sidecar — profile-gated. Image = infra/backup (restic +
+  # postgresql17-client on alpine) so scripts/backup.sh has BOTH pg_dumpall
+  # and restic on PATH. Idles by default; run backups on demand or from a
+  # host timer:  docker compose run --rm backup /scripts/backup.sh daily
   # ---------------------------------------------------------------------
   backup:
-    image: restic/restic:0.19.0
+    image: ghcr.io/${GHCR_OWNER:-garmindash}/garmindash-backup:${GIT_SHA:-dev}
+    build:
+      context: ./infra/backup
+      dockerfile: Dockerfile
     <<: *hardening
+    user: "10001:10001"
     profiles: ["backup"]
-    entrypoint: ["/bin/sh", "-c"]
-    command: ["sleep infinity"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    command: ["sleep", "infinity"]
     environment:
       RESTIC_REPOSITORY: /repo
       RESTIC_PASSWORD: ${RESTIC_PASSWORD:?RESTIC_PASSWORD is required}
+      RESTIC_CACHE_DIR: /tmp/restic-cache
       PGHOST: timescaledb
+      PGPORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-garmindash}
       PGUSER: ${POSTGRES_USER:-garmindash}
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       PGDATABASE: ${POSTGRES_DB:-garmindash}
     volumes:
       - ./backups:/repo
+      - ./scripts:/scripts:ro
     depends_on:
       timescaledb:
         condition: service_healthy

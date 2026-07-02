@@ -258,21 +258,25 @@ _VERBATIM_SYSTEM_PROMPT = (
 )
 
 
-def extract_verbatim(text: str, *, model: str, llm_call=None):  # pragma: no cover - integration
+def extract_verbatim(text: str, *, model: str, llm_call=None):
     """Layer 1: call the LLM gateway to emit a strict, verbatim :class:`LabReport`.
 
-    Import-guarded: the LLM gateway (litellm-backed) is imported lazily; tests may
-    inject ``llm_call`` (a stub returning a JSON string) to exercise the pipeline
-    without any network/heavy import. ``stop_reason`` refusal/max_tokens must be
-    treated as failure by the caller and retried/chunked.
+    Synchronous by design (the upload pipeline is sync): the default path goes
+    through :func:`garmindash.llm.gateway.complete_structured`, which drives the
+    async ``call_llm`` choke-point (consent/redaction/audit intact) and returns
+    the raw JSON string. Import-guarded: the gateway is imported lazily; tests
+    may inject ``llm_call`` (a sync stub ``(system, user, schema) -> JSON str``)
+    to exercise the pipeline without any network/heavy import. ``stop_reason``
+    refusal/max_tokens must be treated as failure by the caller and
+    retried/chunked.
     """
     from garmindash.ingest.labs.schema import LabReport, strict_json_schema
 
     schema = strict_json_schema()
     if llm_call is None:
-        from garmindash.llm.gateway import call_llm  # type: ignore
+        from garmindash.llm import gateway  # module ref so tests can stub call_llm
 
-        raw = call_llm(
+        raw = gateway.complete_structured(
             model=model,
             system=_VERBATIM_SYSTEM_PROMPT,
             user=text,

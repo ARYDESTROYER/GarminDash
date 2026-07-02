@@ -22,20 +22,48 @@ log = structlog.get_logger(__name__)
 
 # Logical name -> garminconnect method name. Callers use the logical name so the
 # sync/mapper layers never hard-code library method strings.
+#
+# Every entry except NON_METRIC_ENDPOINTS has a JSON->NormalizedPoint mapper in
+# ``mappers.MATRIX`` under the same logical name (bijection enforced by
+# test_garmin_sync_logic). The former ``rhr`` entry (``get_rhr_day``) was
+# REMOVED deliberately: resting HR already arrives via ``user_summary`` and
+# ``heart_rates``, so the extra per-day call bought no data while raising the
+# per-account 429 risk (design: minimize calls/run).
 METHOD_MAP: dict[str, str] = {
     "sleep": "get_sleep_data",
     "hrv": "get_hrv_data",
     "stress": "get_stress_data",
     "spo2": "get_spo2_data",
-    "rhr": "get_rhr_day",
+    "heart_rates": "get_heart_rates",
+    "respiration": "get_respiration_data",
+    "hydration": "get_hydration_data",
+    "menstrual": "get_menstrual_data_for_date",
     "training_readiness": "get_training_readiness",
+    "training_status": "get_training_status",
     "max_metrics": "get_max_metrics",
     "user_summary": "get_user_summary",
     "body_battery": "get_body_battery",
+    "body_composition": "get_body_composition",
     "daily_steps": "get_daily_steps",
+    "endurance_score": "get_endurance_score",
+    "hill_score": "get_hill_score",
+    "lactate_threshold": "get_lactate_threshold",
     "activities_by_date": "get_activities_by_date",
     "download_activity": "download_activity",
 }
+
+# Endpoints that do NOT yield JSON metrics (no mapper, skipped by run_sync):
+# ``download_activity`` returns a ZIP whose .fit is parsed by ``fit_parser``.
+NON_METRIC_ENDPOINTS: frozenset[str] = frozenset({"download_activity"})
+
+# Range getters called as ``(start_date, end_date)``; everything else is a
+# single-date getter called as ``(cdate)``. Range windows must be chunked to
+# <=27 days (Garmin caps range requests at 28 days).
+RANGE_ENDPOINTS: frozenset[str] = frozenset({"body_battery", "daily_steps", "activities_by_date"})
+
+# "Latest-value" getters called ONCE per run with no arguments (keyword-only
+# ``latest=True`` API): the payload carries its own calendarDate.
+LATEST_ENDPOINTS: frozenset[str] = frozenset({"lactate_threshold"})
 
 
 class GarminAuthError(RuntimeError):

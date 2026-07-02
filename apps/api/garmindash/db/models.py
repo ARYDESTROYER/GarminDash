@@ -229,7 +229,10 @@ class LabResult(Base):
     ingest_key: Mapped[str] = mapped_column(CHAR(64), nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("ingest_key", name="uq_lab_results_ingest_key"),
+        # Mirrors the migration exactly: lab_results is a Timescale hypertable
+        # partitioned on collected_at, so the dedup unique index must include
+        # the partition key. The upsert's ON CONFLICT arbiter targets this.
+        UniqueConstraint("ingest_key", "collected_at", name="uq_lab_results_ingest_key"),
         Index("ix_lab_results_user_analyte_time", "user_id", "analyte_code", "collected_at"),
     )
 

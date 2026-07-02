@@ -72,17 +72,35 @@ def test_labs_shape(client: TestClient) -> None:
     assert body["results"], "expected at least one lab result"
     row = body["results"][0]
     assert set(row.keys()) == {
+        "id",
         "analyte_code",
         "display",
         "value",
+        "value_text",
         "unit",
         "ref_low",
         "ref_high",
+        "ref_text",
         "interpretation",
         "collected_at",
         "verification_status",
         "confidence",
+        "panel",
     }
+    assert isinstance(row["id"], str) and row["id"]
+    # ids are stable: the same mock row keeps the same id across requests
+    again = client.get("/api/labs").json()["results"][0]
+    assert again["id"] == row["id"]
+
+
+def test_labs_panel_is_real_slug_and_filters(client: TestClient) -> None:
+    from garmindash.ingest.labs.panels import PANEL_LABELS
+
+    rows = client.get("/api/labs").json()["results"]
+    assert all(r["panel"] in PANEL_LABELS for r in rows)
+    lipid = client.get("/api/labs", params={"panel": "lipid"}).json()["results"]
+    assert lipid, "expected lipid-panel mock rows"
+    assert all(r["panel"] == "lipid" for r in lipid)
 
 
 def test_labs_verify(client: TestClient) -> None:

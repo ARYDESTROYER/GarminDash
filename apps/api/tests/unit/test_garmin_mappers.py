@@ -190,6 +190,22 @@ def test_map_max_metrics_vo2_and_fitness_age() -> None:
     assert by["garmin.fitness_age"].value_num == 32.0
 
 
+def test_map_max_metrics_cycling_block() -> None:
+    points = mappers.map_max_metrics(_load("max_metrics.json"), source="connect_api")
+    by = _by_key(points)
+    cyc = by["garmin.vo2max_cycling"]
+    assert cyc.loinc_code == "GD-VO2MAX-CYCLING"  # never collides with running 60842-2
+    assert cyc.code_system == CS.GARMIN_METRICS
+    assert cyc.value_num == 52.1
+
+
+def test_map_max_metrics_null_cycling_skipped() -> None:
+    payload = [{"generic": {"calendarDate": "2026-07-01", "vo2MaxValue": 48.0}, "cycling": None}]
+    by = _by_key(mappers.map_max_metrics(payload, source="connect_api"))
+    assert "garmin.vo2max_cycling" not in by
+    assert by["garmin.vo2max"].value_num == 48.0
+
+
 # --------------------------------------------------------------------------- body composition
 def test_map_body_composition_grams_to_kg() -> None:
     points = mappers.map_body_composition(_load("biometrics.json")[0], source="gdpr_export")
@@ -199,6 +215,187 @@ def test_map_body_composition_grams_to_kg() -> None:
     assert by["garmin.muscle_mass"].value_num == 32.4
     assert by["garmin.bmi"].value_num == 22.9
     assert by["garmin.body_fat_percent"].value_num == 17.4
+
+
+def test_map_body_composition_height_cm() -> None:
+    by = _by_key(mappers.map_body_composition(_load("biometrics.json")[0], source="gdpr_export"))
+    height = by["garmin.height"]
+    assert height.loinc_code == "8302-2"
+    assert height.unit == "cm"
+    assert height.value_num == 178.0
+
+
+def test_map_body_composition_date_weight_list_shape() -> None:
+    payload = {
+        "startDate": "2026-07-01",
+        "endDate": "2026-07-01",
+        "dateWeightList": [{"calendarDate": "2026-07-01", "weight": 74600, "bmi": 22.9}],
+        "totalAverage": {"weight": 74600},
+    }
+    by = _by_key(mappers.map_body_composition(payload, source="connect_api"))
+    assert by["garmin.body_weight"].value_num == 74.6
+    assert by["garmin.bmi"].value_num == 22.9
+
+
+# --------------------------------------------------------------------------- heart rates
+def test_map_heart_rates_daily_avg_max_and_rhr() -> None:
+    points = mappers.map_heart_rates(_load("heart_rates.json"), source="connect_api")
+    by = _by_key(points)
+    hr = by["garmin.heart_rate"]
+    assert hr.loinc_code == "8867-4"
+    assert hr.unit == "/min"
+    assert hr.value_num == 65.0  # mean of 60, 70; null sample dropped
+    assert by["garmin.max_heart_rate"].loinc_code == "GD-MAXHR"
+    assert by["garmin.max_heart_rate"].value_num == 168.0
+    assert by["garmin.resting_heart_rate"].value_num == 51.0
+
+
+def test_map_heart_rates_all_null_samples_emit_no_avg() -> None:
+    payload = {"calendarDate": "2026-07-01", "heartRateValues": [[1, None], [2, None]]}
+    by = _by_key(mappers.map_heart_rates(payload, source="connect_api"))
+    assert "garmin.heart_rate" not in by
+
+
+def test_map_user_summary_emits_max_heart_rate() -> None:
+    by = _by_key(mappers.map_user_summary(_load("user_summary.json"), source="connect_api"))
+    assert by["garmin.max_heart_rate"].value_num == 168.0
+
+
+# --------------------------------------------------------------------------- respiration
+def test_map_respiration_prefers_waking_avg() -> None:
+    points = mappers.map_respiration(_load("respiration.json"), source="connect_api")
+    resp = _by_key(points)["garmin.respiration_rate"]
+    assert resp.loinc_code == "9279-1"
+    assert resp.unit == "/min"
+    assert resp.value_num == 14.0
+
+
+def test_map_respiration_negative_sentinel_dropped() -> None:
+    payload = {
+        "calendarDate": "2026-07-01",
+        "avgWakingRespirationValue": -1.0,
+        "avgSleepRespirationValue": -2.0,
+    }
+    assert mappers.map_respiration(payload, source="connect_api") == []
+
+
+def test_map_respiration_falls_back_to_sleep_avg() -> None:
+    payload = {"calendarDate": "2026-07-01", "avgSleepRespirationValue": 13.0}
+    by = _by_key(mappers.map_respiration(payload, source="connect_api"))
+    assert by["garmin.respiration_rate"].value_num == 13.0
+
+
+# --------------------------------------------------------------------------- hydration
+def test_map_hydration_logged_intake() -> None:
+    points = mappers.map_hydration(_load("hydration.json"), source="connect_api")
+    hyd = _by_key(points)["garmin.hydration_intake"]
+    assert hyd.loinc_code == "GD-HYDRATION"
+    assert hyd.value_num == 1650.0  # mL == g for water, documented on the row
+    assert hyd.unit == "g"
+
+
+def test_map_hydration_nothing_logged_emits_nothing() -> None:
+    payload = {"calendarDate": "2026-07-01", "valueInML": None, "goalInML": 2400.0}
+    assert mappers.map_hydration(payload, source="connect_api") == []
+
+
+# --------------------------------------------------------------------------- menstrual
+def test_map_menstrual_cycle_day_and_phase() -> None:
+    points = mappers.map_menstrual(_load("menstrual.json"), source="connect_api")
+    by = _by_key(points)
+    assert by["garmin.menstrual_cycle_day"].value_num == 14.0
+    phase = by["garmin.menstrual_phase"]
+    assert phase.value_text == "ovulation"
+    assert phase.value_num is None
+    assert phase.unit is None
+
+
+def test_map_menstrual_none_skipped() -> None:
+    assert mappers.map_menstrual(None, source="connect_api") == []
+    assert mappers.map_menstrual({}, source="connect_api") == []
+
+
+# --------------------------------------------------------------------------- training status
+def test_map_training_status_nested_device_shape() -> None:
+    points = mappers.map_training_status(_load("training_status.json"), source="connect_api")
+    by = _by_key(points)
+    status = by["garmin.training_status"]
+    assert status.value_text == "productive"  # PRODUCTIVE_4 -> canonical token
+    assert status.value_num is None
+    load = by["garmin.training_load"]
+    assert load.loinc_code == "GD-TRAINING-LOAD"
+    assert load.value_num == 352.0
+
+
+def test_map_training_status_flat_shape() -> None:
+    payload = {
+        "calendarDate": "2026-07-01",
+        "trainingStatusFeedbackPhrase": "RECOVERY_2",
+        "dailyTrainingLoadAcute": 120,
+    }
+    by = _by_key(mappers.map_training_status(payload, source="connect_api"))
+    assert by["garmin.training_status"].value_text == "recovery"
+    assert by["garmin.training_load"].value_num == 120.0
+
+
+# --------------------------------------------------------------------------- activities
+def test_map_activities_daily_max_training_effect() -> None:
+    points = mappers.map_activities(_load("activities.json"), source="connect_api")
+    by_day = {(p.effective_date, p.metric_key): p for p in points}
+    d1 = date(2026, 7, 1)
+    assert by_day[(d1, "garmin.training_effect_aerobic")].value_num == 3.2  # max of 3.2, 2.1
+    assert by_day[(d1, "garmin.training_effect_anaerobic")].value_num == 1.4  # max of 0.8, 1.4
+    d0 = date(2026, 6, 30)
+    assert by_day[(d0, "garmin.training_effect_aerobic")].value_num == 1.1
+
+
+def test_map_activities_empty_list() -> None:
+    assert mappers.map_activities([], source="connect_api") == []
+    assert mappers.map_activities(None, source="connect_api") == []
+
+
+# --------------------------------------------------------------------------- endurance / hill
+def test_map_endurance_score() -> None:
+    points = mappers.map_endurance_score(_load("endurance_score.json"), source="connect_api")
+    score = _by_key(points)["garmin.endurance_score"]
+    assert score.loinc_code == "GD-ENDURANCE-SCORE"
+    assert score.value_num == 6238.0
+
+
+def test_map_hill_score_flat_and_dto_list() -> None:
+    points = mappers.map_hill_score(_load("hill_score.json"), source="connect_api")
+    assert _by_key(points)["garmin.hill_score"].value_num == 68.0
+
+    wrapped = {
+        "hillScoreDTOList": [
+            {"calendarDate": "2026-06-30", "overallScore": 66},
+            {"calendarDate": "2026-07-01", "overallScore": 68},
+        ]
+    }
+    points = mappers.map_hill_score(wrapped, source="connect_api")
+    assert {p.effective_date for p in points} == {date(2026, 6, 30), date(2026, 7, 1)}
+
+
+# --------------------------------------------------------------------------- sleep efficiency
+def test_map_sleep_emits_efficiency_from_gmt_window() -> None:
+    by = _by_key(mappers.map_sleep(_load("sleep.json"), source="connect_api"))
+    eff = by["garmin.sleep_efficiency"]
+    assert eff.loinc_code == "sleep-efficiency"
+    assert eff.unit == "%"
+    # fixture window: 27000 s in bed, 27000 s asleep -> 100.0
+    assert eff.value_num == 100.0
+
+
+def test_map_sleep_efficiency_falls_back_to_stage_sum() -> None:
+    payload = {
+        "dailySleepDTO": {
+            "calendarDate": "2026-07-01",
+            "sleepTimeSeconds": 27000,
+            "awakeSleepSeconds": 3000,
+        }
+    }
+    by = _by_key(mappers.map_sleep(payload, source="connect_api"))
+    assert by["garmin.sleep_efficiency"].value_num == 90.0  # 27000/30000
 
 
 # --------------------------------------------------------------------------- invariants
@@ -221,3 +418,75 @@ def test_bad_calendar_date_skips_cleanly() -> None:
         == []
     )
     assert mappers.map_spo2({"calendarDate": None, "averageSpO2": 95}, source="connect_api") == []
+
+
+# --------------------------------------------------------- producer coverage (THE gate)
+# Representative fixture per logical endpoint; running every mapper over these
+# must produce every garmin.* matrix key that is not explicitly MANUAL_ONLY.
+_ENDPOINT_FIXTURES: dict[str, str] = {
+    "sleep": "sleep.json",
+    "hrv": "hrv.json",
+    "stress": "stress.json",
+    "spo2": "spo2.json",
+    "heart_rates": "heart_rates.json",
+    "respiration": "respiration.json",
+    "hydration": "hydration.json",
+    "menstrual": "menstrual.json",
+    "training_readiness": "training_readiness.json",
+    "training_status": "training_status.json",
+    "max_metrics": "max_metrics.json",
+    "user_summary": "user_summary.json",
+    "body_battery": "body_battery.json",
+    "body_composition": "biometrics.json",
+    "daily_steps": "steps.json",
+    "endurance_score": "endurance_score.json",
+    "hill_score": "hill_score.json",
+    "activities_by_date": "activities.json",
+}
+
+
+def _produced_keys() -> set[str]:
+    produced: set[str] = set()
+    for logical, fixture in _ENDPOINT_FIXTURES.items():
+        payload = _load(fixture)
+        if logical == "body_composition":  # biometrics fixture is a record list
+            for record in payload:
+                points = mappers.MATRIX[logical](record, source="gdpr_export")
+                produced |= {p.metric_key for p in points}
+            continue
+        produced |= {p.metric_key for p in mappers.MATRIX[logical](payload, source="connect_api")}
+    return produced
+
+
+def test_every_endpoint_fixture_is_covered() -> None:
+    """Every mapper dispatch key has a representative fixture in this suite."""
+    assert set(_ENDPOINT_FIXTURES) == set(mappers.MATRIX)
+
+
+def test_every_garmin_matrix_key_has_a_producer_or_is_manual_only() -> None:
+    """THE mapper-coverage gate: no garmin.* matrix key may be unproducible.
+
+    Every ``garmin.*`` key in the coverage matrix must be either emitted by a
+    mapper run over a representative fixture, or listed in the explicit
+    ``mappers.MANUAL_ONLY`` set (producible via POST /api/metrics/manual).
+    A key in both, or in neither, fails loudly.
+    """
+    from garmindash.coverage.matrix import MATRIX as COVERAGE
+
+    garmin_keys = {k for k in COVERAGE if k.startswith("garmin.")}
+    produced = _produced_keys()
+
+    unproducible = garmin_keys - produced - mappers.MANUAL_ONLY
+    assert not unproducible, (
+        f"garmin.* keys with no producer and not MANUAL_ONLY: {sorted(unproducible)}"
+    )
+
+    overlap = produced & mappers.MANUAL_ONLY
+    assert not overlap, f"MANUAL_ONLY keys that DO have a mapper producer: {sorted(overlap)}"
+
+    stray = mappers.MANUAL_ONLY - garmin_keys
+    assert not stray, f"MANUAL_ONLY entries not in the coverage matrix: {sorted(stray)}"
+
+    # Producers may only emit keys the matrix knows (normalize_metric enforces
+    # this at runtime too, but assert it here for a readable failure).
+    assert produced <= set(COVERAGE)

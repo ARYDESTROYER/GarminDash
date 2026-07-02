@@ -6,13 +6,13 @@ import { useRef } from "react";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { ModelAlias } from "@/lib/types";
+import type { ModelInfo } from "@/lib/types";
 
 interface ComposerProps {
   value: string;
   onChange: (v: string) => void;
   onSubmit: () => void;
-  models: ModelAlias[];
+  models: ModelInfo[];
   model: string;
   onModelChange: (alias: string) => void;
   disabled?: boolean;

@@ -1,0 +1,17 @@
+# Build context = apps/api. Keep it minimal: the image needs pyproject.toml,
+# uv.lock, README.md, alembic.ini, alembic/, garmindash/, supercronic/.
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+htmlcov/
+tests/
+Dockerfile
+.dockerignore
+*.env
+.env*

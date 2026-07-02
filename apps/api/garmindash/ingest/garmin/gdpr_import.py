@@ -69,11 +69,18 @@ def parse_biometrics(records: list[dict[str, Any]]) -> list[NormalizedPoint]:
     return _map_records(records, mappers.map_body_composition)
 
 
+def parse_hydration(records: list[dict[str, Any]]) -> list[NormalizedPoint]:
+    """``*_hydration*.json`` (DI-Connect-Wellness) -> hydration NormalizedPoints."""
+    return _map_records(records, mappers.map_hydration)
+
+
 # Filename-suffix -> (list-of-records) parser. Suffix match is case-insensitive
 # on the trailing token so account/device variance in casing is tolerated.
 SUFFIX_DISPATCH: dict[str, _ListMapper] = {
     "_sleepdata.json": parse_sleep_data,
     "_userbiometrics.json": parse_biometrics,
+    "_hydration.json": parse_hydration,
+    "_hydrationlogfile.json": parse_hydration,
 }
 
 # Filename-PREFIX dispatch for the Aggregator/Metrics files that are named by a

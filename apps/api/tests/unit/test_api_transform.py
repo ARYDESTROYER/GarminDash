@@ -33,37 +33,70 @@ def test_timeseries_handles_naive_datetimes() -> None:
 def test_labs_response_maps_repo_keys_to_contract() -> None:
     rows = [
         {
+            "id": 42,
             "analyte_code": "4548-4",
             "value_num": 5.4,
             "value_text": None,
             "unit": "%",
             "reference_low": None,
             "reference_high": 5.7,
+            "reference_text": "4.0-5.6",
             "interpretation_flag": "N",
             "collected_at": datetime(2026, 6, 27, tzinfo=UTC),
             "verification_status": "final",
             "gd_confidence": 0.98,
+            "specimen": "diabetes",
         }
     ]
     out = transform.labs_response(rows)
     r = out["results"][0]
+    assert r["id"] == "42"  # repo row id, stable string (verify targets it)
     assert r["analyte_code"] == "4548-4"
     assert r["display"]  # resolved from the coverage matrix (HbA1c)
     assert r["value"] == 5.4
+    assert r["value_text"] is None
     assert r["unit"] == "%"
     assert r["ref_high"] == 5.7
+    assert r["ref_text"] == "4.0-5.6"
     assert r["interpretation"] == "N"
     assert r["verification_status"] == "final"
     assert r["confidence"] == 0.98
     assert r["collected_at"].startswith("2026-06-27")
+    assert r["panel"] == "diabetes"  # specimen column stores the panel slug
+
+
+def test_labs_response_row_key_set_is_pinned() -> None:
+    out = transform.labs_response([{"analyte_code": "4548-4"}])
+    assert set(out["results"][0].keys()) == {
+        "id",
+        "analyte_code",
+        "display",
+        "value",
+        "value_text",
+        "unit",
+        "ref_low",
+        "ref_high",
+        "ref_text",
+        "interpretation",
+        "collected_at",
+        "verification_status",
+        "confidence",
+        "panel",
+    }
 
 
 def test_labs_response_falls_back_to_text_value() -> None:
     rows = [{"analyte_code": "unknown-x", "value_num": None, "value_text": "POSITIVE"}]
     out = transform.labs_response(rows)
-    assert out["results"][0]["value"] == "POSITIVE"
+    r = out["results"][0]
+    assert r["value"] == "POSITIVE"
+    assert r["value_text"] == "POSITIVE"
     # display falls back to the code when not in the matrix
-    assert out["results"][0]["display"] == "unknown-x"
+    assert r["display"] == "unknown-x"
+    # absent optional columns surface as nulls, never KeyErrors
+    assert r["id"] is None
+    assert r["panel"] is None
+    assert r["ref_text"] is None
 
 
 def test_display_and_unit_lookup_for_known_codes() -> None:

@@ -8,7 +8,11 @@
       "fitnessAge": 32,
       "maxMetCategory": 0
     },
-    "cycling": null,
+    "cycling": {
+      "calendarDate": "2026-07-01",
+      "vo2MaxPreciseValue": 52.1,
+      "vo2MaxValue": 52.0
+    },
     "heatAltitudeAcclimation": null
   }
 ]

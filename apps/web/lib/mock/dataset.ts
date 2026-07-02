@@ -12,7 +12,9 @@ import type {
   ConsentEntry,
   EgressEvent,
   LabResult,
-  ModelAlias,
+  LabUploadResponse,
+  LabUploadRow,
+  ModelsResponse,
   Readiness,
   SyncState,
   TimeseriesResponse,
@@ -360,7 +362,7 @@ function interpretationFor(value: number, low: number | null, high: number | nul
 
 export function buildLabs(): LabResult[] {
   const collectedBase = MOCK_NOW - 5 * MS_PER_DAY;
-  return LAB_SEEDS.map((s, idx) => {
+  const base = LAB_SEEDS.map((s, idx): LabResult => {
     const collected = new Date(
       collectedBase - (s.daysAgo ?? 0) * MS_PER_DAY,
     ).toISOString();
@@ -381,6 +383,8 @@ export function buildLabs(): LabResult[] {
       confidence: s.confidence ?? 0.98,
     };
   });
+  // Uploads first (newest), mirroring the backend's mock upload store.
+  return [...uploadedLabRows(), ...base];
 }
 
 /** History for a single analyte (for lab trend charts with reference bands). */
@@ -413,6 +417,154 @@ export function buildLabHistory(code: string): LabResult[] {
 }
 
 // ---------------------------------------------------------------------------
+// Lab report upload simulation (POST /api/labs/upload in mock mode).
+//
+// Deterministic: the same "report" comes back for any accepted file, so the
+// upload → review → table flow is demoable and Playwright-testable with zero
+// network. Coded rows land in an in-process store that buildLabs() merges,
+// mirroring the backend's mock upload store (deduped on ingest_key).
+// ---------------------------------------------------------------------------
+
+interface UploadSeed {
+  code: string | null;
+  display: string;
+  panel: string | null;
+  value: number;
+  unit: string;
+  low: number | null;
+  high: number | null;
+  status: LabResult["verification_status"];
+  confidence: number;
+  reasons: string[];
+}
+
+const UPLOAD_COLLECTED_AT = "2026-06-24T08:12:00Z";
+const UPLOAD_REPORT_DATE = "2026-06-24";
+
+const UPLOAD_SEEDS: UploadSeed[] = [
+  { code: "3016-3", display: "TSH", panel: "thyroid", value: 2.31, unit: "m[IU]/L", low: 0.45, high: 4.5, status: "final", confidence: 0.97, reasons: [] },
+  { code: "3024-7", display: "Free T4", panel: "thyroid", value: 1.18, unit: "ng/dL", low: 0.82, high: 1.77, status: "final", confidence: 0.96, reasons: [] },
+  { code: "4548-4", display: "Hemoglobin A1c", panel: "diabetes", value: 5.3, unit: "%", low: null, high: 5.7, status: "final", confidence: 0.99, reasons: [] },
+  { code: "2132-9", display: "Vitamin B12", panel: "vitamins", value: 486, unit: "pg/mL", low: 232, high: 1245, status: "final", confidence: 0.95, reasons: [] },
+  { code: "2284-8", display: "Folate", panel: "vitamins", value: 12.4, unit: "ng/mL", low: 3, high: null, status: "final", confidence: 0.93, reasons: [] },
+  { code: "2276-4", display: "Ferritin", panel: "iron", value: 148, unit: "ng/mL", low: 30, high: 400, status: "final", confidence: 0.97, reasons: [] },
+  { code: "2498-4", display: "Iron", panel: "iron", value: 98, unit: "ug/dL", low: 38, high: 169, status: "final", confidence: 0.96, reasons: [] },
+  { code: "30522-7", display: "hs-CRP", panel: "inflammation", value: 0.8, unit: "mg/L", low: null, high: 3, status: "final", confidence: 0.98, reasons: [] },
+  { code: "2986-8", display: "Testosterone, Total", panel: "hormones", value: 542, unit: "ng/dL", low: 264, high: 916, status: "preliminary", confidence: 0.81, reasons: ["low_confidence"] },
+  { code: "33863-2", display: "Cystatin C", panel: "renal", value: 0.92, unit: "mg/L", low: 0.53, high: 0.95, status: "preliminary", confidence: 0.78, reasons: ["low_confidence", "unit_uncertain"] },
+  { code: null, display: "Reticulocyte Hemoglobin", panel: null, value: 32.1, unit: "pg", low: 28, high: 36, status: "preliminary", confidence: 0.55, reasons: ["no_loinc_match"] },
+];
+
+/** In-process store of coded uploaded rows (single tab, single session). */
+const UPLOADED_ROWS: LabResult[] = [];
+const UPLOADED_KEYS = new Set<string>();
+
+function uploadedLabRows(): LabResult[] {
+  return [...UPLOADED_ROWS].reverse(); // newest first
+}
+
+/** Clear the mock upload store (tests). */
+export function resetMockUploads(): void {
+  UPLOADED_ROWS.length = 0;
+  UPLOADED_KEYS.clear();
+}
+
+/** Deterministic short hex digest from a string (stands in for sha256). */
+function mockDigest(input: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const r = mulberry32(h >>> 0);
+  let out = "";
+  for (let i = 0; i < 8; i++) {
+    out += Math.floor(r() * 0xffffffff)
+      .toString(16)
+      .padStart(8, "0");
+  }
+  return out;
+}
+
+/** Simulated POST /api/labs/upload: same pipeline output shape as the backend. */
+export function buildLabUpload(filename: string): LabUploadResponse {
+  const rows: LabUploadRow[] = UPLOAD_SEEDS.map((s) => ({
+    analyte_code: s.code,
+    display: s.display,
+    analyte_name: s.display,
+    value: s.value,
+    unit: s.unit,
+    ref_low: s.low,
+    ref_high: s.high,
+    interpretation: interpretationFor(s.value, s.low, s.high),
+    collected_at: UPLOAD_COLLECTED_AT,
+    verification_status: s.status,
+    confidence: s.confidence,
+    panel: s.panel,
+    needs_review: s.status !== "final",
+    review_reasons: s.reasons,
+    ingest_key: s.code ? `${s.code}|${UPLOAD_REPORT_DATE}|${s.value}` : null,
+    source: "upload",
+  }));
+
+  // Persist coded rows so GET /api/labs (mock) shows them after invalidation.
+  rows.forEach((row, i) => {
+    if (!row.analyte_code || !row.ingest_key) return;
+    if (UPLOADED_KEYS.has(row.ingest_key)) return;
+    UPLOADED_KEYS.add(row.ingest_key);
+    UPLOADED_ROWS.push({
+      id: `upload-${i}-${row.analyte_code}`,
+      analyte_code: row.analyte_code,
+      display: row.display,
+      panel: row.panel,
+      value: typeof row.value === "number" ? row.value : null,
+      value_text: typeof row.value === "string" ? row.value : null,
+      unit: row.unit,
+      ref_low: row.ref_low,
+      ref_high: row.ref_high,
+      ref_text: null,
+      interpretation: row.interpretation,
+      collected_at: row.collected_at,
+      verification_status: row.verification_status,
+      confidence: row.confidence,
+    });
+  });
+
+  const coded = rows.filter((r) => r.analyte_code != null);
+  const panels: Record<string, number> = {};
+  for (const r of coded) {
+    if (r.panel) panels[r.panel] = (panels[r.panel] ?? 0) + 1;
+  }
+
+  return {
+    report: {
+      filename,
+      pdf_hash: mockDigest(filename),
+      lab_name: "Quest Diagnostics",
+      vendor: "quest",
+      report_date: UPLOAD_REPORT_DATE,
+      page_count: 3,
+      pages_scanned: 3,
+      parser: "deterministic",
+      uploaded_at: new Date(MOCK_NOW).toISOString(),
+    },
+    summary: {
+      analytes_total: rows.length,
+      coded: coded.length,
+      uncoded: rows.length - coded.length,
+      needs_review: rows.filter((r) => r.needs_review).length,
+      auto_final: rows.filter((r) => r.verification_status === "final").length,
+      panels,
+      unmatched_lines: [
+        "FASTING: YES   COLLECTED 06/24/2026 08:12",
+        "Values obtained with different assay methods cannot be used interchangeably.",
+      ],
+    },
+    results: rows,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Consent / egress / models / sync.
 // ---------------------------------------------------------------------------
 
@@ -440,12 +592,16 @@ export function buildEgress(): EgressEvent[] {
   return events;
 }
 
-export const MODEL_ALIASES: ModelAlias[] = [
-  { alias: "local-default", label: "Qwen3-32B (local)", is_local: true, is_egress: false },
-  { alias: "claude-haiku", label: "Claude Haiku 4.5", is_local: false, is_egress: true },
-  { alias: "claude-opus", label: "Claude Opus 4.8", is_local: false, is_egress: true },
-  { alias: "gpt", label: "GPT (OpenAI)", is_local: false, is_egress: true },
-];
+/** Model registry, mirroring GET /api/chat/models exactly. */
+export const MODELS_RESPONSE: ModelsResponse = {
+  models: [
+    { alias: "local-default", provider: "ollama", model: "qwen3:32b", local: true, requires_consent: false },
+    { alias: "claude-haiku", provider: "anthropic", model: "claude-haiku-4-5", local: false, requires_consent: true },
+    { alias: "claude-opus", provider: "anthropic", model: "claude-opus-4-8", local: false, requires_consent: true },
+    { alias: "gpt", provider: "openai", model: "gpt-4.1-mini", local: false, requires_consent: true },
+  ],
+  default: "local-default",
+};
 
 export function buildSyncState(): SyncState {
   return {
@@ -454,6 +610,7 @@ export function buildSyncState(): SyncState {
     last_sync_at: new Date(MOCK_NOW - 4 * 3_600_000).toISOString(),
     last_sync_status: "ok",
     circuit_open: false,
+    backoff_until: null,
   };
 }
 

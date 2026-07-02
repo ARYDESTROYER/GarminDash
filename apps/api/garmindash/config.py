@@ -14,6 +14,10 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Known-insecure default so dev "just works". ``create_app`` refuses to start a
+# prod app while this (or any <32-byte value) is the active SESSION_SECRET.
+DEV_SESSION_SECRET = "dev-insecure-session-secret-change-me-please-32b"
+
 
 class Settings(BaseSettings):
     """Runtime configuration resolved from environment / ``.env``."""
@@ -37,10 +41,22 @@ class Settings(BaseSettings):
 
     # --- Auth / session --------------------------------------------------
     session_secret: str = Field(
-        default="dev-insecure-session-secret-change-me-please-32b",
-        description="iron-session cookie secret; MUST be >=32 bytes in prod.",
+        default=DEV_SESSION_SECRET,
+        description=(
+            "HMAC key signing our own 'gd.session.*' cookies (not iron-session "
+            "Fe26.2 seals). MUST be >=32 bytes and non-default in prod; "
+            "create_app refuses to start otherwise."
+        ),
     )
     session_cookie_name: str = "garmindash_session"
+    owner_password: str = Field(
+        default="",
+        description=(
+            "Single-user login password for POST /api/auth/login. Empty in prod "
+            "means login is disabled (endpoint returns 503) — set it to enable "
+            "auth. In dev the default password 'dev' is also accepted."
+        ),
+    )
 
     # --- Feature flags (default OFF / fail-closed) -----------------------
     enable_sync: bool = False

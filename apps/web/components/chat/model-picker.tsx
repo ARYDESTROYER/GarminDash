@@ -13,17 +13,22 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import type { ModelAlias } from "@/lib/types";
+import type { ModelInfo } from "@/lib/types";
 
-/** local vs cloud/egress badge for a model alias. */
+/** Display label for a registry entry: the concrete model id. */
+export function modelLabel(m: ModelInfo): string {
+  return m.model || m.alias;
+}
+
+/** local vs cloud/egress badge for a model registry entry. */
 export function ModelChannelBadge({
   model,
   className,
 }: {
-  model: ModelAlias;
+  model: ModelInfo;
   className?: string;
 }) {
-  return model.is_local ? (
+  return model.local ? (
     <Badge
       variant="secondary"
       className={cn("text-status-normal", className)}
@@ -43,13 +48,13 @@ export function ModelChannelBadge({
 }
 
 interface ModelPickerProps {
-  models: ModelAlias[];
+  models: ModelInfo[];
   value: string;
   onChange: (alias: string) => void;
   disabled?: boolean;
 }
 
-/** In-conversation model picker. Dropdown of aliases with local/cloud badges. */
+/** In-conversation model picker. Dropdown of registry aliases with local/cloud badges. */
 export function ModelPicker({
   models,
   value,
@@ -68,13 +73,13 @@ export function ModelPicker({
           className="h-8 gap-2"
           aria-label="Select assistant model"
         >
-          {selected?.is_local ? (
+          {selected?.local ? (
             <HardDrive aria-hidden className="text-status-normal" />
           ) : (
             <Cloud aria-hidden className="text-status-warning" />
           )}
           <span className="max-w-[10rem] truncate">
-            {selected?.label ?? "Model"}
+            {selected ? modelLabel(selected) : "Model"}
           </span>
           <ChevronsUpDown aria-hidden className="opacity-60" />
         </Button>
@@ -97,11 +102,14 @@ export function ModelPicker({
             />
             <div className="flex flex-1 flex-col gap-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{m.label}</span>
+                <span className="font-medium">{modelLabel(m)}</span>
                 <ModelChannelBadge model={m} />
               </div>
+              <span className="text-micro font-mono text-muted-foreground">
+                {m.alias} · {m.provider}
+              </span>
               <span className="text-xs text-muted-foreground">
-                {m.is_local
+                {m.local
                   ? "Runs on-device. No data leaves this machine."
                   : "Sends your prompt to a third-party API host."}
               </span>

@@ -11,13 +11,23 @@
 #   weekly   : backup + `forget --prune` (removes + repacks old snapshots)
 #   monthly  : backup + `check --read-data-subset=10%` (integrity verification)
 #
-# Schedule via systemd timers on the Linux deploy host (launchd on macOS dev).
+# HOW TO RUN (shipped path): inside the compose `backup` sidecar, whose image
+# (infra/backup/Dockerfile) has BOTH restic and pg_dumpall, and whose env is
+# pre-wired (RESTIC_REPOSITORY=/repo -> ./backups, PGHOST=timescaledb,
+# PGPASSWORD from POSTGRES_PASSWORD). This script is mounted at /scripts:
 #
-# Required environment (from SOPS-injected app.env, see secrets/README.md):
-#   RESTIC_REPOSITORY        e.g. /data/backups/restic  (or s3:https://... path-style)
-#   RESTIC_PASSWORD_FILE     path to a 0600 file holding the repo password
-#                            (preferred over RESTIC_PASSWORD to keep it off argv/env dumps)
+#   docker compose --profile backup run --rm backup /scripts/backup.sh daily
+#
+# Schedule that command via systemd timers on the Linux deploy host (launchd
+# on macOS dev). See docs/DEPLOYMENT.md and docs/RUNBOOK.md §2.
+#
+# Required environment (compose provides all of these on the backup service):
+#   RESTIC_REPOSITORY        e.g. /repo (compose) or s3:https://... path-style
+#   RESTIC_PASSWORD          repo password (compose default), or
+#   RESTIC_PASSWORD_FILE     path to a 0600 file — preferred outside compose to
+#                            keep the password off argv/env dumps
 #   POSTGRES_USER            role used for pg_dumpall (default: garmindash)
+#   PGPASSWORD               password for that role (pg_dumpall reads it)
 # Optional:
 #   PGHOST / PGPORT          Postgres host/port (default: timescaledb / 5432)
 #   BACKUP_TAGS              extra comma-separated restic tags

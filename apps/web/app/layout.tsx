@@ -27,10 +27,11 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-svh antialiased">
+        {/* Dark-first default, but "System" in Settings is a real option. */}
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
-          enableSystem={false}
+          enableSystem
           disableTransitionOnChange
         >
           <QueryProvider>{children}</QueryProvider>

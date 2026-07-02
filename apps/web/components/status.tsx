@@ -70,9 +70,10 @@ export function StatusBadge({
 }: StatusBadgeProps) {
   const meta = STATUS_META[status];
   const Icon = meta.icon;
+  // NOTE: no role="status" — these badges are static labels, not live
+  // regions; the icon + text pair already carries the status accessibly.
   return (
     <span
-      role="status"
       className={cn(
         "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
         variant === "solid"

@@ -123,6 +123,28 @@ export function TrendsOverview({
     }
   };
 
+  /** Arrow keys resize the window by nudging one edge (keyboard-operable). */
+  const onHandleKeyDown =
+    (edge: "start" | "end") => (e: React.KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      e.stopPropagation(); // don't also pan the window body
+      const step = extSpan * 0.02;
+      const minSpan = extSpan * 0.02;
+      const delta = e.key === "ArrowLeft" ? -step : step;
+      if (edge === "start") {
+        onWindowChange([
+          clamp(win[0] + delta, extStart, win[1] - minSpan),
+          win[1],
+        ]);
+      } else {
+        onWindowChange([
+          win[0],
+          clamp(win[1] + delta, win[0] + minSpan, extEnd),
+        ]);
+      }
+    };
+
   const leftPct = clamp(pct(win[0]), 0, 100);
   const rightPct = clamp(pct(win[1]), 0, 100);
   const widthPct = Math.max(0.5, rightPct - leftPct);
@@ -171,19 +193,29 @@ export function TrendsOverview({
           className="pointer-events-auto absolute inset-y-0 cursor-grab rounded-sm border border-primary/70 bg-primary/10 outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
           style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
         >
-          {/* Resize handles. */}
+          {/* Resize handles — pointer-draggable AND arrow-key operable. */}
           <div
-            role="button"
+            role="slider"
             aria-label="Adjust window start"
+            aria-orientation="horizontal"
+            aria-valuemin={extStart}
+            aria-valuemax={extEnd}
+            aria-valuenow={Math.round(win[0])}
             tabIndex={0}
             onPointerDown={onPointerDown("start")}
+            onKeyDown={onHandleKeyDown("start")}
             className="pointer-events-auto absolute inset-y-0 -left-1 w-2 cursor-ew-resize rounded-sm bg-primary/80 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <div
-            role="button"
+            role="slider"
             aria-label="Adjust window end"
+            aria-orientation="horizontal"
+            aria-valuemin={extStart}
+            aria-valuemax={extEnd}
+            aria-valuenow={Math.round(win[1])}
             tabIndex={0}
             onPointerDown={onPointerDown("end")}
+            onKeyDown={onHandleKeyDown("end")}
             className="pointer-events-auto absolute inset-y-0 -right-1 w-2 cursor-ew-resize rounded-sm bg-primary/80 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>

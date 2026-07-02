@@ -129,8 +129,11 @@ def test_canonical_json_is_valid_json_and_roundtrips_keys(d):
 def test_canonical_json_key_order_is_sorted(d):
     out = canonical_json(d)
     parsed_keys = list(json.loads(out).keys())
-    # json preserves insertion order of the canonical string, so keys must appear sorted.
-    assert parsed_keys == sorted(d.keys())
+    # json preserves insertion order of the canonical string, so keys must appear
+    # sorted — by UTF-16 code units per RFC 8785 §3.2.3 (this differs from
+    # Python's code-point sort only for astral-plane keys, e.g. U+10000 sorts
+    # before U+E000 because its surrogate pair starts at 0xD800).
+    assert parsed_keys == sorted(d.keys(), key=lambda s: list(s.encode("utf-16-be")))
 
 
 @given(st.lists(st.integers(), max_size=8))
@@ -210,6 +213,73 @@ def test_lab_ingest_key_patient_int_and_str_agree():
     int_kwargs = _base_lab_kwargs()
     int_kwargs["patient_id"] = 1
     assert lab_ingest_key(**int_kwargs) == lab_ingest_key(**_base_lab_kwargs())
+
+
+# --------------------------------------------------------------------------- #
+# ONE canonical ingest-key implementation (invariant)
+#
+# ``lab_ingest_key`` is the single source of truth; the pipeline's ``dedup_key``
+# is an argument-shape adapter that MUST delegate to it. These tests pin that
+# both call sites produce byte-identical keys for the same analyte row, so the
+# Postgres upsert, the in-process mock store, and the FHIR identifier can never
+# disagree about what "the same row" means.
+# --------------------------------------------------------------------------- #
+
+
+def test_pipeline_dedup_key_matches_lab_ingest_key():
+    from garmindash.ingest.labs.pipeline import dedup_key
+
+    assert dedup_key(
+        patient_id="1",
+        loinc_code="4548-4",
+        code_system="http://loinc.org",
+        effective=datetime(2026, 6, 1, 8, 15, tzinfo=UTC),  # time truncates away
+        value=5.4,
+        value_text=None,
+        unit="%",
+    ) == lab_ingest_key(**_base_lab_kwargs())
+
+
+def test_pipeline_dedup_key_matches_with_specimen():
+    from garmindash.ingest.labs.pipeline import dedup_key
+
+    assert dedup_key(
+        patient_id="1",
+        loinc_code="4548-4",
+        code_system="http://loinc.org",
+        effective=datetime(2026, 6, 1, tzinfo=UTC),
+        value=5.4,
+        value_text=None,
+        unit="%",
+        specimen="serum",
+    ) == lab_ingest_key(**_base_lab_kwargs(), specimen="serum")
+
+
+def test_pipeline_dedup_key_qualitative_folds_value_text_into_value():
+    from garmindash.ingest.labs.pipeline import dedup_key
+
+    k = dedup_key(
+        patient_id="1",
+        loinc_code="5778-6",
+        code_system="http://loinc.org",
+        effective=datetime(2026, 6, 1, tzinfo=UTC),
+        value=None,
+        value_text="Negative",
+        unit=None,
+    )
+    assert k == lab_ingest_key(
+        patient_id="1",
+        code_system="http://loinc.org",
+        code="5778-6",
+        effective=date(2026, 6, 1),
+        value="Negative",
+        unit=None,
+    )
+    # JCS keeps numbers and strings distinct: 5.4 != "5.4" as a key input.
+    numeric = _base_lab_kwargs()
+    stringy = _base_lab_kwargs()
+    stringy["value"] = "5.4"
+    assert lab_ingest_key(**numeric) != lab_ingest_key(**stringy)
 
 
 # --------------------------------------------------------------------------- #

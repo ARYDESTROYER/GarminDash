@@ -27,6 +27,7 @@ import {
   rechartsTheme,
   SERIES_COLORS,
 } from "@/components/charts/theme";
+import { useChartTheme } from "@/components/charts/use-chart-theme";
 import { formatDate } from "@/lib/format";
 import {
   ACWR_HIGH,
@@ -87,7 +88,7 @@ function ChartTooltip({
 }
 
 export function TrainingLoadChart({ daily }: { daily: DailyPoint[] }) {
-  const theme = React.useMemo(() => rechartsTheme(), []);
+  const theme = useChartTheme(); // re-reads CSS vars on theme change
   const rows: Row[] = daily.map((d) => ({
     ms: d.ms,
     load: d.load,
